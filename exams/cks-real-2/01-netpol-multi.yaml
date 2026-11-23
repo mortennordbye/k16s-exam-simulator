@@ -19,3 +19,72 @@ description: |
   4. Save the policy YAML to `/opt/cks3-netpol/restrict-ingress-egress.yaml`
 hint: |
   Specify both `Ingress` and `Egress` in `policyTypes`. For the DNS egress rule use `namespaceSelector` with `kubernetes.io/metadata.name: kube-system` and a `podSelector` in the same peer.
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  ```
+
+  Label the two namespaces:
+  ```bash
+  kubectl label namespace dmz zone=dmz
+  kubectl label namespace internal zone=internal
+  ```
+
+  Write the policy to the file the task names:
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: restrict-ingress-egress
+    namespace: netpol-multi
+  spec:
+    podSelector:
+      matchLabels:
+        app: app1
+    policyTypes:
+    - Ingress
+    - Egress
+    ingress:
+    - from:
+      - namespaceSelector:
+          matchLabels:
+            zone: dmz
+        podSelector:
+          matchLabels:
+            role: client
+      ports:
+      - protocol: TCP
+        port: 8080
+    egress:
+    - to:
+      - namespaceSelector:
+          matchLabels:
+            zone: internal
+        podSelector:
+          matchLabels:
+            role: db
+      ports:
+      - protocol: TCP
+        port: 3306
+    - to:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: kube-system
+        podSelector:
+          matchLabels:
+            k8s-app: kube-dns
+      ports:
+      - protocol: UDP
+        port: 53
+      - protocol: TCP
+        port: 53
+  ```
+  ```bash
+  mkdir -p /opt/cks3-netpol
+  vi /opt/cks3-netpol/restrict-ingress-egress.yaml
+  kubectl apply -f /opt/cks3-netpol/restrict-ingress-egress.yaml
+  kubectl -n netpol-multi describe networkpolicy restrict-ingress-egress
+  ```
+
+  Why: `namespaceSelector` and `podSelector` go in the same peer (no `-` before `podSelector`). That means "pods with this label in namespaces with that label". Two separate peers would allow either one.

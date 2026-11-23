@@ -14,3 +14,33 @@ description: |
 hint: |
   Add `- --profiling=false` to the `command:` list in the kube-apiserver manifest.
   Check the running process: `ps -ef | grep kube-apiserver | grep profiling`.
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  ```
+
+  Back up the manifest first. Keep the copy outside the manifests folder:
+  ```bash
+  cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/kube-apiserver.yaml.bak
+  vi /etc/kubernetes/manifests/kube-apiserver.yaml
+  ```
+
+  Add one line to the `command:` list:
+  ```yaml
+  spec:
+    containers:
+    - command:
+      - kube-apiserver
+      - --profiling=false
+      - --advertise-address=...
+  ```
+
+  Wait for the API server to come back, then check the running process:
+  ```bash
+  watch crictl ps
+  kubectl get pod -n kube-system
+  ps -ef | grep kube-apiserver | grep -- --profiling=false
+  ```
+
+  Why: the grader checks the running process, not only the file. If the API server does not come back, look at `crictl ps -a` and `/var/log/pods` for a typo.

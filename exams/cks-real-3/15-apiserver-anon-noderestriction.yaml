@@ -11,3 +11,62 @@ description: |
 
   Make sure the kube-apiserver is running and ready again when you are done.
 hint: "`apiVersion: apiserver.config.k8s.io/v1`, `kind: AuthenticationConfiguration`, field `anonymous` with `enabled` and `conditions` (a list of `path`). Do not combine it with the `--anonymous-auth` flag. The kube-apiserver container needs a hostPath volume for `/etc/kubernetes/authn`."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  ```
+
+  Write `/etc/kubernetes/authn/authn-config.yaml`. Anonymous stays on, but only for the three health paths:
+  ```yaml
+  apiVersion: apiserver.config.k8s.io/v1
+  kind: AuthenticationConfiguration
+  anonymous:
+    enabled: true
+    conditions:
+    - path: /livez
+    - path: /readyz
+    - path: /healthz
+  ```
+  ```bash
+  mkdir -p /etc/kubernetes/authn
+  vi /etc/kubernetes/authn/authn-config.yaml
+  ```
+
+  Back up the kube-apiserver manifest, then edit it:
+  ```bash
+  cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/kube-apiserver.yaml.bak
+  vi /etc/kubernetes/manifests/kube-apiserver.yaml
+  ```
+
+  In the `command:` list, remove any `--anonymous-auth` line. Add `NodeRestriction` to the end of the existing plugin list, and add the new flag:
+  ```yaml
+      - --enable-admission-plugins=<existing plugins>,NodeRestriction
+      - --authentication-config=/etc/kubernetes/authn/authn-config.yaml
+  ```
+
+  Add the mount under `volumeMounts:`:
+  ```yaml
+      - mountPath: /etc/kubernetes/authn
+        name: authn
+        readOnly: true
+  ```
+
+  Add the volume under `volumes:`:
+  ```yaml
+    - hostPath:
+        path: /etc/kubernetes/authn
+        type: DirectoryOrCreate
+      name: authn
+  ```
+
+  Wait for the API server, then test as an anonymous user:
+  ```bash
+  watch crictl ps
+  kubectl get pod -n kube-system
+  curl -sk https://localhost:6443/version
+  curl -sk https://localhost:6443/readyz
+  ```
+  `/version` must return `401 Unauthorized`. `/readyz` must return `ok`.
+
+  Why: `--anonymous-auth` and the `anonymous` block in `--authentication-config` cannot be used together. The API server does not start if both are set. `anonymous-auth=false` would also break the health probes.

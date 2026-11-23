@@ -12,3 +12,46 @@ description: |
      - host `shop.k16s.local`, path `/` (type `Prefix`) to service `shop-svc` on port `80`
      - TLS for host `shop.k16s.local` with secret `shop-tls`
 hint: "`kubectl create secret tls` and `kubectl create ingress --rule=host/path=service:port,tls=secret`."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Create the TLS secret from the two files:
+  ```bash
+  kubectl -n shop create secret tls shop-tls --cert=/opt/cks-ingress/shop.crt --key=/opt/cks-ingress/shop.key
+  ```
+
+  Create the Ingress. The `/*` in the rule gives path `/` with type `Prefix`:
+  ```bash
+  kubectl -n shop create ingress shop-ingress --class=nginx --rule="shop.k16s.local/*=shop-svc:80,tls=shop-tls"
+  ```
+
+  Or write the same Ingress as YAML and apply it:
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: Ingress
+  metadata:
+    name: shop-ingress
+    namespace: shop
+  spec:
+    ingressClassName: nginx
+    tls:
+    - hosts:
+      - shop.k16s.local
+      secretName: shop-tls
+    rules:
+    - host: shop.k16s.local
+      http:
+        paths:
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: shop-svc
+              port:
+                number: 80
+  ```
+  ```bash
+  kubectl -n shop get ingress shop-ingress -o yaml
+  ```
+
+  Why: the secret type must be `kubernetes.io/tls`, so use `create secret tls`, not `create secret generic`. Without `/*` the path type is `Exact`.

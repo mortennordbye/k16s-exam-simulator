@@ -13,3 +13,74 @@ description: |
   2. Enable the `ImagePolicyWebhook` admission plugin in the kube-apiserver on `controlplane` and use `/etc/kubernetes/policywebhook/admission_config.yaml` as the admission control configuration. Keep the plugins that are already enabled.
   3. Test it: the backend denies images with the `latest` tag in namespace `team-red`. A pod with image `nginx:latest` in `team-red` must be rejected.
 hint: "Look at `--enable-admission-plugins` and `--admission-control-config-file`. The kube-apiserver container must be able to read the files in `/etc/kubernetes/policywebhook`."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  ```
+
+  Set deny by default in `/etc/kubernetes/policywebhook/admission_config.yaml`:
+  ```yaml
+  apiVersion: apiserver.config.k8s.io/v1
+  kind: AdmissionConfiguration
+  plugins:
+  - name: ImagePolicyWebhook
+    configuration:
+      imagePolicy:
+        kubeConfigFile: /etc/kubernetes/policywebhook/kubeconf
+        allowTTL: 30
+        denyTTL: 30
+        retryBackoff: 500
+        defaultAllow: false
+  ```
+
+  Set the backend URL in `/etc/kubernetes/policywebhook/kubeconf`:
+  ```yaml
+  clusters:
+  - name: image-bouncer
+    cluster:
+      certificate-authority: /etc/kubernetes/policywebhook/webhook-ca.crt
+      server: https://image-bouncer.k16s.local:8443/review
+  ```
+  ```bash
+  vi /etc/kubernetes/policywebhook/admission_config.yaml
+  vi /etc/kubernetes/policywebhook/kubeconf
+  ```
+
+  Back up the kube-apiserver manifest, then edit it:
+  ```bash
+  cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/kube-apiserver.yaml.bak
+  vi /etc/kubernetes/manifests/kube-apiserver.yaml
+  ```
+
+  Add `ImagePolicyWebhook` to the existing plugin list (keep `NodeRestriction`) and add the config file flag:
+  ```yaml
+      - --enable-admission-plugins=NodeRestriction,ImagePolicyWebhook
+      - --admission-control-config-file=/etc/kubernetes/policywebhook/admission_config.yaml
+  ```
+
+  Add the mount under `volumeMounts:`:
+  ```yaml
+      - mountPath: /etc/kubernetes/policywebhook
+        name: policywebhook
+        readOnly: true
+  ```
+
+  Add the volume under `volumes:`:
+  ```yaml
+    - hostPath:
+        path: /etc/kubernetes/policywebhook
+        type: DirectoryOrCreate
+      name: policywebhook
+  ```
+
+  Wait for the API server, then test:
+  ```bash
+  watch crictl ps
+  kubectl get pod -n kube-system
+  kubectl -n team-red run test1 --image=nginx:latest
+  kubectl -n team-red run test2 --image=nginx:1.27-alpine --dry-run=server
+  ```
+  The first command must fail with an "image policy webhook" error. The second must work.
+
+  Why: without the hostPath volume, the API server cannot read the files and does not start. `defaultAllow: false` makes the plugin deny pods when the backend is down.

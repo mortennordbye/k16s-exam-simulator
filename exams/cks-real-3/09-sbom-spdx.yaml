@@ -9,3 +9,36 @@ description: |
   1. Generate an SBOM of image `nginx:1.27-alpine` in **SPDX JSON** format and save it to `/opt/cks-sbom/nginx.spdx.json`.
   2. Namespace `sbom` has three deployments: `alpha`, `beta` and `gamma`. One of their images contains the package `busybox` in version `1.36.1-r15`. Find it and delete that deployment. Do not change the other deployments.
 hint: "`bom generate --image <image> --format json --output <file>` or `trivy image --format spdx-json -o <file> <image>`. Search an SBOM for the package name and version."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  ```
+
+  Generate the SPDX JSON SBOM with `bom`:
+  ```bash
+  mkdir -p /opt/cks-sbom
+  bom generate --image nginx:1.27-alpine --format json --output /opt/cks-sbom/nginx.spdx.json
+  head -n 5 /opt/cks-sbom/nginx.spdx.json
+  ```
+  `trivy image --format spdx-json -o /opt/cks-sbom/nginx.spdx.json nginx:1.27-alpine` also works.
+
+  Find the image of each deployment:
+  ```bash
+  kubectl -n sbom get deployment -o wide
+  ```
+
+  Make an SBOM of each image and search for the busybox version:
+  ```bash
+  trivy image -q --format spdx-json alpine:3.18.6 | grep '"versionInfo": "1.36.1-r15"'
+  trivy image -q --format spdx-json alpine:3.19.1 | grep '"versionInfo": "1.36.1-r15"'
+  trivy image -q --format spdx-json alpine:3.20.3 | grep '"versionInfo": "1.36.1-r15"'
+  ```
+
+  Only `alpine:3.19.1` matches. That is deployment `beta`:
+  ```bash
+  kubectl -n sbom delete deployment beta
+  kubectl -n sbom get deployment
+  ```
+
+  Why: `--format json` makes `bom` write SPDX JSON. Without it, `bom` writes SPDX tag-value text, and the grader cannot read the file as JSON.

@@ -15,3 +15,50 @@ description: |
 
   Keep the packages `kubeadm`, `kubelet` and `kubectl` on hold after the upgrade.
 hint: "Follow the kubernetes.io page \"Upgrading kubeadm clusters\": `apt-mark unhold kubeadm`, `apt-get install kubeadm='1.37.x-*'`, `kubeadm upgrade plan`, `kubeadm upgrade apply v1.37.x`, then `kubectl drain cilium-cp --ignore-daemonsets`, upgrade kubelet and kubectl, `systemctl daemon-reload && systemctl restart kubelet`, `kubectl uncordon cilium-cp`."
+solution: |
+  ```bash
+  ssh cilium-cp
+  sudo -i
+  export KUBECONFIG=/etc/kubernetes/admin.conf
+  ```
+
+  Change the repository from v1.36 to v1.37. In `/etc/apt/sources.list.d/kubernetes.list` change `/core:/stable:/v1.36/` to `/core:/stable:/v1.37/`:
+  ```bash
+  vi /etc/apt/sources.list.d/kubernetes.list
+  apt-get update
+  apt-cache madison kubeadm
+  ```
+  Use the highest `1.37.x-*` version from the list. Below it is `1.37.x`: put the real number in its place.
+
+  Upgrade kubeadm and the control plane:
+  ```bash
+  apt-mark unhold kubeadm
+  apt-get install -y kubeadm='1.37.x-*'
+  apt-mark hold kubeadm
+  kubeadm version
+  kubeadm upgrade plan
+  kubeadm upgrade apply v1.37.x
+  ```
+
+  Drain the node, upgrade kubelet and kubectl, restart the kubelet:
+  ```bash
+  kubectl drain cilium-cp --ignore-daemonsets --delete-emptydir-data
+  apt-mark unhold kubelet kubectl
+  apt-get install -y kubelet='1.37.x-*' kubectl='1.37.x-*'
+  apt-mark hold kubelet kubectl
+  systemctl daemon-reload
+  systemctl restart kubelet
+  kubectl uncordon cilium-cp
+  ```
+
+  Check and save the output:
+  ```bash
+  kubectl get nodes
+  apt-mark showhold
+  mkdir -p /opt/cks-upgrade
+  kubectl get nodes > /opt/cks-upgrade/nodes.txt
+  cat /opt/cks-upgrade/nodes.txt
+  ```
+  The node must be `Ready` (not `SchedulingDisabled`) with `v1.37.x`.
+
+  Why: hold the packages again after each install. Do not forget `uncordon`: on a single-node cluster CoreDNS cannot run while the node is drained.

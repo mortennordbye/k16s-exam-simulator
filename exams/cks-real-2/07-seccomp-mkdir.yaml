@@ -17,3 +17,53 @@ description: |
 
   `mkdir` must fail in the running pod.
 hint: "The profile JSON must have `{\"defaultAction\": \"SCMP_ACT_ALLOW\", \"syscalls\": [{\"names\": [\"mkdir\", \"mkdirat\"], \"action\": \"SCMP_ACT_ERRNO\"}]}`. Reference it in the pod as `seccompProfile.type: Localhost` with `localhostProfile: profiles/block-mkdir.json`."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  ```
+
+  Create the profile file `/var/lib/kubelet/seccomp/profiles/block-mkdir.json`:
+  ```json
+  {
+    "defaultAction": "SCMP_ACT_ALLOW",
+    "syscalls": [
+      {
+        "names": ["mkdir", "mkdirat"],
+        "action": "SCMP_ACT_ERRNO"
+      }
+    ]
+  }
+  ```
+  ```bash
+  mkdir -p /var/lib/kubelet/seccomp/profiles
+  vi /var/lib/kubelet/seccomp/profiles/block-mkdir.json
+  ```
+
+  Create the pod. The path in `localhostProfile` is relative to `/var/lib/kubelet/seccomp/`:
+  ```yaml
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: seccomp-mkdir
+    namespace: default
+  spec:
+    nodeName: controlplane
+    securityContext:
+      seccompProfile:
+        type: Localhost
+        localhostProfile: profiles/block-mkdir.json
+    containers:
+    - name: app
+      image: busybox:latest
+      command: ["sleep", "3600"]
+  ```
+  ```bash
+  vi seccomp-mkdir.yaml
+  kubectl apply -f seccomp-mkdir.yaml
+  kubectl get pod seccomp-mkdir
+  kubectl exec seccomp-mkdir -- mkdir /tmp/test
+  ```
+  The `mkdir` must fail with "Operation not permitted".
+
+  Why: block both `mkdir` and `mkdirat`. Modern tools use `mkdirat`, so a profile with only `mkdir` does not stop them.

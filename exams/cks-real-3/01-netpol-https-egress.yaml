@@ -24,3 +24,67 @@ hint: |
       - 10.10.0.0/16
   ```
   Add a separate egress rule for DNS: `namespaceSelector` with `kubernetes.io/metadata.name: kube-system` on UDP 53 and TCP 53.
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  ```
+
+  Create the default-deny policy:
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: deny-all-egress
+    namespace: netpol-external
+  spec:
+    podSelector: {}
+    policyTypes:
+    - Egress
+  ```
+  ```bash
+  vi deny-all-egress.yaml
+  kubectl apply -f deny-all-egress.yaml
+  ```
+
+  Write the allow policy to the file the task names:
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: allow-external-https
+    namespace: netpol-external
+  spec:
+    podSelector:
+      matchLabels:
+        app: client
+    policyTypes:
+    - Egress
+    egress:
+    - to:
+      - ipBlock:
+          cidr: 0.0.0.0/0
+          except:
+          - 169.254.169.254/32
+          - 10.10.0.0/16
+      ports:
+      - protocol: TCP
+        port: 443
+    - to:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: kube-system
+      ports:
+      - protocol: UDP
+        port: 53
+      - protocol: TCP
+        port: 53
+  ```
+  ```bash
+  mkdir -p /opt/cks3-netpol
+  vi /opt/cks3-netpol/allow-external-https.yaml
+  kubectl apply -f /opt/cks3-netpol/allow-external-https.yaml
+  kubectl -n netpol-external get networkpolicy
+  ```
+
+  Why: use two separate egress rules. If DNS and HTTPS share one rule, the ports join and port 53 opens to the whole internet. The deny policy has no `egress:` key at all.

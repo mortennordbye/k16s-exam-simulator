@@ -14,3 +14,38 @@ description: |
 
   Save the applied Pod manifest to `/opt/cks-security/hardened.yaml`.
 hint: "Set `securityContext.seccompProfile.type: RuntimeDefault` at the pod spec level. For AppArmor use the container field `securityContext.appArmorProfile` (type `Localhost`, `localhostProfile: k8s-no-proc-write`)."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  ```
+
+  Write the pod manifest to the file the task names:
+  ```yaml
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: hardened
+    namespace: default
+  spec:
+    nodeName: controlplane
+    securityContext:
+      seccompProfile:
+        type: RuntimeDefault
+    containers:
+    - name: app
+      image: nginx:alpine
+      securityContext:
+        appArmorProfile:
+          type: Localhost
+          localhostProfile: k8s-no-proc-write
+  ```
+  ```bash
+  aa-status | grep k8s-no-proc-write
+  mkdir -p /opt/cks-security
+  vi /opt/cks-security/hardened.yaml
+  kubectl apply -f /opt/cks-security/hardened.yaml
+  kubectl get pod hardened
+  ```
+
+  Why: seccomp goes in the pod `securityContext` (pod level). AppArmor goes in the container `securityContext`. A wrong profile name keeps the pod in `Blocked` or `CreateContainerError`.
