@@ -14,3 +14,48 @@ description: |
      - Allows **egress** to the CIDR block `10.20.0.0/16` on **TCP port 443**
      - `policyTypes`: both `Ingress` and `Egress` (all other traffic is denied)
 hint: "Set `policyTypes: [Ingress, Egress]` so the policy enforces both directions. Use `namespaceSelector` for the ingress rule and `ipBlock` for the egress rule."
+solution: |
+  `ssh controlplane`
+
+  Label the namespace:
+  ```bash
+  kubectl label namespace edge team=edge
+  ```
+
+  Write the policy to a file:
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: proxy-lockdown
+    namespace: netpol-proxy
+  spec:
+    podSelector:
+      matchLabels:
+        app: proxy
+    policyTypes:
+    - Ingress
+    - Egress
+    ingress:
+    - from:
+      - namespaceSelector:
+          matchLabels:
+            team: edge
+      ports:
+      - protocol: TCP
+        port: 3128
+    egress:
+    - to:
+      - ipBlock:
+          cidr: 10.20.0.0/16
+      ports:
+      - protocol: TCP
+        port: 443
+  ```
+  ```bash
+  vi proxy-lockdown.yaml
+  kubectl apply -f proxy-lockdown.yaml
+  kubectl -n netpol-proxy describe networkpolicy proxy-lockdown
+  ```
+
+  Why: list both `Ingress` and `Egress` in `policyTypes`. Without `Egress` the egress rule has no effect and other egress stays open.

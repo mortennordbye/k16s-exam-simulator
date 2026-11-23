@@ -34,3 +34,54 @@ hint: |
   }
   ```
   Apply via `securityContext.appArmorProfile` (K8s 1.30+) or the legacy annotation `container.apparmor.security.beta.kubernetes.io/app: localhost/k8s-allow-tmp`.
+solution: |
+  `ssh controlplane`
+
+  Write the profile:
+  ```
+  #include <tunables/global>
+
+  profile k8s-allow-tmp flags=(attach_disconnected,mediate_deleted) {
+    #include <abstractions/base>
+    file,
+    network,
+    capability,
+    /tmp/** rw,
+    deny /etc/** w,
+  }
+  ```
+  ```bash
+  vi /etc/apparmor.d/k8s-allow-tmp
+  apparmor_parser -r -W /etc/apparmor.d/k8s-allow-tmp
+  aa-status | grep k8s-allow-tmp
+  ```
+
+  Write the Pod manifest to the file the task names:
+  ```yaml
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: tmp-writer
+    namespace: apparmor-2
+  spec:
+    nodeName: controlplane
+    containers:
+    - name: app
+      image: busybox:latest
+      command: ["sleep", "3600"]
+      securityContext:
+        appArmorProfile:
+          type: Localhost
+          localhostProfile: k8s-allow-tmp
+  ```
+  ```bash
+  vi /opt/cks2-apparmor/tmp-writer.yaml
+  kubectl apply -f /opt/cks2-apparmor/tmp-writer.yaml
+  kubectl -n apparmor-2 get pod tmp-writer
+  kubectl -n apparmor-2 exec tmp-writer -- touch /tmp/ok
+  kubectl -n apparmor-2 exec tmp-writer -- touch /etc/bad
+  ```
+  The first `touch` works. The second one fails with "Permission denied".
+
+  Why: keep the `file,` line. With only `/tmp/** rw`, the container cannot run `/bin/sleep` and the pod does not start. `deny` wins over `file,`.
+  Why: `localhostProfile` is the profile name from the `profile` line, not the file path.

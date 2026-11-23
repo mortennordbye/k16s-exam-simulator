@@ -15,3 +15,18 @@ hint: |
   openssl genrsa -out /opt/cks3-pki/user.key 3072
   chmod 600 /opt/cks3-pki/user.key
   ```
+solution: |
+  `ssh controlplane`, then become root.
+
+  ```bash
+  sudo -i
+  mkdir -p /opt/cks3-pki
+  openssl genrsa -out /opt/cks3-pki/user.key 3072
+  chmod 600 /opt/cks3-pki/user.key
+  ls -l /opt/cks3-pki/user.key
+  openssl rsa -in /opt/cks3-pki/user.key -text -noout | grep 'Private-Key'
+  ```
+
+  The last line prints `Private-Key: (3072 bit, 2 primes)`.
+
+  Why: the key size is the last argument of `openssl genrsa`. Without it you get 2048 bits.

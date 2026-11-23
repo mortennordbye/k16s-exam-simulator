@@ -13,3 +13,13 @@ description: |
     openssl x509 -noout -dates > /opt/cks2-pki/embedded-ca-dates.txt
   ```
 hint: "Pipe `base64 -d` directly to `openssl x509` — openssl reads PEM from stdin when no `-in` file is given. The output includes `notBefore=` and `notAfter=` lines."
+solution: |
+  `ssh controlplane`
+
+  ```bash
+  base64 -d /opt/cks2-pki/embedded-ca.b64 | openssl x509 -noout -dates > /opt/cks2-pki/embedded-ca-dates.txt
+  cat /opt/cks2-pki/embedded-ca-dates.txt
+  ```
+  The file has two lines, `notBefore=...` and `notAfter=...`.
+
+  Why: decode the base64 first. `openssl x509` reads the PEM from stdin when you do not give `-in`.

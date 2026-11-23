@@ -20,3 +20,16 @@ hint: |
     -out /opt/cks3-pki/alice.csr \
     -subj "/CN=alice/O=dev/O=ops"
   ```
+solution: |
+  `ssh controlplane`, then become root.
+
+  ```bash
+  sudo -i
+  openssl req -new -key /opt/cks3-pki/alice.key -out /opt/cks3-pki/alice.csr -subj "/CN=alice/O=dev/O=ops"
+  openssl req -in /opt/cks3-pki/alice.csr -noout -subject
+  openssl req -in /opt/cks3-pki/alice.csr -noout -verify
+  ```
+
+  The subject line shows `CN = alice, O = dev, O = ops`.
+
+  Why: repeat `/O=` for each group. Kubernetes maps every `O` to a group of the user. `/O=dev,ops` makes one group named `dev,ops`.

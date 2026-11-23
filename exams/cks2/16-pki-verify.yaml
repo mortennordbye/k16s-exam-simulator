@@ -14,3 +14,13 @@ description: |
   2. Save the verification output to `/opt/cks2-pki/verify-result.txt`
      (the file should contain the `OK` line)
 hint: "Redirect the command output: `openssl verify -CAfile verify-ca.crt verify.crt > verify-result.txt 2>&1`. A successful verify prints `verify.crt: OK`."
+solution: |
+  `ssh controlplane`
+
+  ```bash
+  openssl verify -CAfile /opt/cks2-pki/verify-ca.crt /opt/cks2-pki/verify.crt > /opt/cks2-pki/verify-result.txt 2>&1
+  cat /opt/cks2-pki/verify-result.txt
+  ```
+  The file shows `/opt/cks2-pki/verify.crt: OK`.
+
+  Why: `2>&1` also saves error text. If verify fails, you see the reason in the file instead of an empty file.

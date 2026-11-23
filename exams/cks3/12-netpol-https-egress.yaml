@@ -24,3 +24,62 @@ hint: |
       - 10.10.0.0/16
   ```
   Add a separate egress rule for DNS: `namespaceSelector` targeting `kube-system` on UDP 53.
+solution: |
+  `ssh controlplane`
+
+  Default deny egress for all pods in the namespace:
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: deny-all-egress
+    namespace: netpol-external
+  spec:
+    podSelector: {}
+    policyTypes:
+    - Egress
+  ```
+
+  The HTTPS and DNS policy:
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: allow-external-https
+    namespace: netpol-external
+  spec:
+    podSelector:
+      matchLabels:
+        app: client
+    policyTypes:
+    - Egress
+    egress:
+    - to:
+      - ipBlock:
+          cidr: 0.0.0.0/0
+          except:
+          - 169.254.169.254/32
+          - 10.10.0.0/16
+      ports:
+      - protocol: TCP
+        port: 443
+    - to:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: kube-system
+      ports:
+      - protocol: UDP
+        port: 53
+      - protocol: TCP
+        port: 53
+  ```
+  ```bash
+  mkdir -p /opt/cks3-netpol
+  vi /opt/cks3-netpol/deny-all-egress.yaml
+  kubectl apply -f /opt/cks3-netpol/deny-all-egress.yaml
+  vi /opt/cks3-netpol/allow-external-https.yaml
+  kubectl apply -f /opt/cks3-netpol/allow-external-https.yaml
+  kubectl get networkpolicy -n netpol-external
+  ```
+
+  Why: `except` goes inside the same `ipBlock` as `cidr`. Without the DNS rule the pod cannot resolve names, so HTTPS by name fails.

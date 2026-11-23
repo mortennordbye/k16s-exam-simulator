@@ -15,3 +15,34 @@ hint: |
   grep 'anonymous-auth' /etc/kubernetes/manifests/kube-apiserver.yaml \
     > /opt/cks3-cis/apiserver-anon.txt
   ```
+solution: |
+  `ssh controlplane`, then become root and back up the manifest. Keep the backup outside `/etc/kubernetes/manifests`.
+
+  ```bash
+  sudo -i
+  cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/kube-apiserver.yaml.bak
+  vi /etc/kubernetes/manifests/kube-apiserver.yaml
+  ```
+
+  Add one line to the `command:` list, with the same indent as the other flags:
+  ```yaml
+  spec:
+    containers:
+    - command:
+      - kube-apiserver
+      - --anonymous-auth=false
+      - --advertise-address=...
+  ```
+
+  Wait for the API server, then save the flag line:
+  ```bash
+  watch crictl ps --name kube-apiserver
+  kubectl get pod -n kube-system kube-apiserver-controlplane
+  mkdir -p /opt/cks3-cis
+  grep 'anonymous-auth' /etc/kubernetes/manifests/kube-apiserver.yaml > /opt/cks3-cis/apiserver-anon.txt
+  cat /opt/cks3-cis/apiserver-anon.txt
+  ```
+
+  Note: the grader checks only the manifest and the saved file. With this flag the kubeadm probes on `/livez` and `/readyz` get 401, so the pod can stay not Ready and restart after some minutes. `kubectl` itself still works while the container runs.
+
+  Why: anonymous requests are the `system:anonymous` user. In newer clusters an `AuthenticationConfiguration` with `anonymous.conditions` keeps the health paths open.

@@ -14,3 +14,12 @@ description: |
   cat /opt/cks2-pki/server-crt.txt
   ```
 hint: "Use `openssl x509 -in /opt/cks2-pki/server.crt -noout -text > /opt/cks2-pki/server-crt.txt`. The `-text` flag outputs all fields including SANs."
+solution: |
+  `ssh controlplane`
+
+  ```bash
+  openssl x509 -in /opt/cks2-pki/server.crt -noout -text > /opt/cks2-pki/server-crt.txt
+  grep -E "Subject:|DNS:" /opt/cks2-pki/server-crt.txt
+  ```
+
+  Why: `-text` prints all fields, including the `X509v3 Subject Alternative Name` block. `-noout` keeps the PEM block out of the file.

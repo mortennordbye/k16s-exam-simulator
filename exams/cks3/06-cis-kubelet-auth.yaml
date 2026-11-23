@@ -17,3 +17,37 @@ hint: |
   grep -A2 'authentication:\|authorization:' /var/lib/kubelet/config.yaml \
     > /opt/cks3-cis/kubelet-auth.txt
   ```
+solution: |
+  `ssh controlplane`, then become root and back up the kubelet config.
+
+  ```bash
+  sudo -i
+  cp /var/lib/kubelet/config.yaml /root/kubelet-config.yaml.bak
+  vi /var/lib/kubelet/config.yaml
+  ```
+
+  Change the two values. Keep the other keys (`webhook`, `x509`) as they are:
+  ```yaml
+  authentication:
+    anonymous:
+      enabled: false
+    webhook:
+      cacheTTL: 0s
+      enabled: true
+    x509:
+      clientCAFile: /etc/kubernetes/pki/ca.crt
+  authorization:
+    mode: Webhook
+  ```
+
+  Restart the kubelet, check it, and save the lines:
+  ```bash
+  systemctl restart kubelet
+  systemctl status kubelet
+  kubectl get node controlplane
+  mkdir -p /opt/cks3-cis
+  grep -A2 'authentication:\|authorization:' /var/lib/kubelet/config.yaml > /opt/cks3-cis/kubelet-auth.txt
+  cat /opt/cks3-cis/kubelet-auth.txt
+  ```
+
+  Why: `AlwaysAllow` lets any caller use the kubelet API. `Webhook` asks the API server (SubjectAccessReview) for each request.

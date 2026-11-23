@@ -18,3 +18,34 @@ hint: |
   grep 'service-account-credentials' /etc/kubernetes/manifests/kube-controller-manager.yaml \
     > /opt/cks3-cis/controller-manager-sa-creds.txt
   ```
+solution: |
+  `ssh controlplane`, then become root and back up the manifest. Keep the backup outside `/etc/kubernetes/manifests`.
+
+  ```bash
+  sudo -i
+  cp /etc/kubernetes/manifests/kube-controller-manager.yaml /root/kube-controller-manager.yaml.bak
+  vi /etc/kubernetes/manifests/kube-controller-manager.yaml
+  ```
+
+  Add `--profiling=false` to the `command:` list. Check that `--use-service-account-credentials=true` is already in the list (kubeadm sets it):
+  ```yaml
+  spec:
+    containers:
+    - command:
+      - kube-controller-manager
+      - --profiling=false
+      - --use-service-account-credentials=true
+      - ...
+  ```
+
+  Wait for the pod, then save both lines:
+  ```bash
+  watch crictl ps --name kube-controller-manager
+  kubectl get pod -n kube-system kube-controller-manager-controlplane
+  mkdir -p /opt/cks3-cis
+  grep 'profiling' /etc/kubernetes/manifests/kube-controller-manager.yaml > /opt/cks3-cis/controller-manager-profiling.txt
+  grep 'service-account-credentials' /etc/kubernetes/manifests/kube-controller-manager.yaml > /opt/cks3-cis/controller-manager-sa-creds.txt
+  cat /opt/cks3-cis/controller-manager-profiling.txt /opt/cks3-cis/controller-manager-sa-creds.txt
+  ```
+
+  Why: do not add a second copy of a flag that is already there. Check with `grep` before you add a line.

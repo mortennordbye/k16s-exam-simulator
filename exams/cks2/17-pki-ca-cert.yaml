@@ -17,3 +17,14 @@ description: |
     -subj "/CN=cluster-ca"
   ```
 hint: "Self-signed certs created with `openssl req -x509` automatically set CA:TRUE in Basic Constraints. Verify with `openssl x509 -in ca2.crt -noout -text | grep -A1 'Basic Constraints'`."
+solution: |
+  `ssh controlplane`
+
+  ```bash
+  openssl req -new -x509 -key /opt/cks2-pki/ca2.key -out /opt/cks2-pki/ca2.crt -days 730 -subj "/CN=cluster-ca"
+  openssl x509 -in /opt/cks2-pki/ca2.crt -noout -subject -dates
+  openssl x509 -in /opt/cks2-pki/ca2.crt -noout -text | grep -A1 "Basic Constraints"
+  ```
+  The last command must show `CA:TRUE`. If it does not, create the certificate again and add `-addext "basicConstraints=critical,CA:TRUE"`.
+
+  Why: the grader checks CN, at least 700 days of validity, and `CA:TRUE`. `-days 730` is easy to forget.

@@ -27,3 +27,44 @@ hint: |
         access: allowed
   ```
   Using two separate list items would allow either condition — use a single item with both selectors.
+solution: |
+  `ssh controlplane`
+
+  Label the namespace:
+  ```bash
+  kubectl label namespace prod-apps env=prod
+  ```
+
+  Write the policy to the file the task names:
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: payments-ingress-prod
+    namespace: netpol-prod
+  spec:
+    podSelector:
+      matchLabels:
+        app: payments
+    policyTypes:
+    - Ingress
+    ingress:
+    - from:
+      - namespaceSelector:
+          matchLabels:
+            env: prod
+        podSelector:
+          matchLabels:
+            access: allowed
+      ports:
+      - protocol: TCP
+        port: 9443
+  ```
+  ```bash
+  mkdir -p /opt/cks3-netpol
+  vi /opt/cks3-netpol/payments-ingress-prod.yaml
+  kubectl apply -f /opt/cks3-netpol/payments-ingress-prod.yaml
+  kubectl describe networkpolicy payments-ingress-prod -n netpol-prod
+  ```
+
+  Why: `podSelector` has no dash in front, so it is in the same peer as `namespaceSelector` (AND). A dash makes two peers (OR).

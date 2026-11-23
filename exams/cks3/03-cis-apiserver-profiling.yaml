@@ -17,3 +17,32 @@ hint: |
   grep 'profiling' /etc/kubernetes/manifests/kube-apiserver.yaml \
     > /opt/cks3-cis/apiserver-profiling.txt
   ```
+solution: |
+  `ssh controlplane`, then become root and back up the manifest. Keep the backup outside `/etc/kubernetes/manifests`.
+
+  ```bash
+  sudo -i
+  cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/kube-apiserver.yaml.bak
+  vi /etc/kubernetes/manifests/kube-apiserver.yaml
+  ```
+
+  Add one line to the `command:` list, with the same indent as the other flags:
+  ```yaml
+  spec:
+    containers:
+    - command:
+      - kube-apiserver
+      - --profiling=false
+      - --advertise-address=...
+  ```
+
+  Wait until the API server runs again, then save the flag line:
+  ```bash
+  watch crictl ps --name kube-apiserver
+  kubectl get pod -n kube-system kube-apiserver-controlplane
+  mkdir -p /opt/cks3-cis
+  grep 'profiling' /etc/kubernetes/manifests/kube-apiserver.yaml > /opt/cks3-cis/apiserver-profiling.txt
+  cat /opt/cks3-cis/apiserver-profiling.txt
+  ```
+
+  Why: the kubelet restarts the static pod when you save the file. If it does not come back, check `crictl ps -a` and `/var/log/pods/kube-system_kube-apiserver-*`, or restore the backup.

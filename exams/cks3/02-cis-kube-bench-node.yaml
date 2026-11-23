@@ -14,6 +14,19 @@ description: |
 hint: |
   ```
   kube-bench run --targets node 2>/dev/null > /opt/cks3-cis/kube-bench-node.txt
-  grep '^FAIL' /opt/cks3-cis/kube-bench-node.txt | awk '{print $2}' \
+  grep '^\[FAIL\]' /opt/cks3-cis/kube-bench-node.txt | awk '{print $2}' \
     > /opt/cks3-cis/kube-bench-node-fails.txt
   ```
+solution: |
+  `ssh controlplane`, then become root.
+
+  ```bash
+  sudo -i
+  export KUBECONFIG=/etc/kubernetes/admin.conf
+  mkdir -p /opt/cks3-cis
+  kube-bench run --targets node 2>/dev/null > /opt/cks3-cis/kube-bench-node.txt
+  grep '^\[FAIL\]' /opt/cks3-cis/kube-bench-node.txt | awk '{print $2}' > /opt/cks3-cis/kube-bench-node-fails.txt
+  cat /opt/cks3-cis/kube-bench-node-fails.txt
+  ```
+
+  Why: print only the second field, the check ID. No brackets, no description text.

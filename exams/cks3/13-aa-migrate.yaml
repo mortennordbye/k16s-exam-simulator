@@ -21,3 +21,40 @@ hint: |
   container.apparmor.security.beta.kubernetes.io/app: localhost/k8s-deny-proc
   ```
   The original `legacy` pod does **not** need to be deleted.
+solution: |
+  `ssh controlplane`
+
+  Check that the profile is loaded:
+  ```bash
+  sudo aa-status | grep k8s-deny-proc
+  ```
+
+  Write the pod YAML to the file the task names:
+  ```yaml
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: legacy-secure
+    namespace: apparmor-migrate
+  spec:
+    nodeName: controlplane
+    containers:
+    - name: app
+      image: busybox:latest
+      command: ["sleep", "3600"]
+      securityContext:
+        appArmorProfile:
+          type: Localhost
+          localhostProfile: k8s-deny-proc
+  ```
+  ```bash
+  sudo mkdir -p /opt/cks3-apparmor
+  sudo vi /opt/cks3-apparmor/legacy-secure.yaml
+  kubectl apply -f /opt/cks3-apparmor/legacy-secure.yaml
+  kubectl get pod legacy-secure -n apparmor-migrate
+  kubectl exec -n apparmor-migrate legacy-secure -- cat /proc/1/attr/current
+  ```
+
+  The last command prints `k8s-deny-proc (enforce)`.
+
+  Why: `localhostProfile` is the profile name inside the file (`profile k8s-deny-proc`), not a path. The profile must be loaded on the node where the pod runs.

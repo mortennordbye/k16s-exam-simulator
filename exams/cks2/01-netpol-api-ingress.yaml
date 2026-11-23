@@ -14,3 +14,49 @@ description: |
      - Allows **ingress** from pods in namespaces labelled `team=ops` on **TCP port 8443**
      - Denies all other ingress
 hint: "Use two separate ingress rules — one with `podSelector: {matchLabels: {role: frontend}}` (no namespaceSelector, so it scopes to the same namespace), and one with only `namespaceSelector: {matchLabels: {team: ops}}`."
+solution: |
+  `ssh controlplane`
+
+  Label the namespace:
+  ```bash
+  kubectl label namespace ops-tools team=ops
+  kubectl get namespace ops-tools --show-labels
+  ```
+
+  Write the policy to a file:
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: api-ingress
+    namespace: netpol-cross
+  spec:
+    podSelector:
+      matchLabels:
+        app: api
+    policyTypes:
+    - Ingress
+    ingress:
+    - from:
+      - podSelector:
+          matchLabels:
+            role: frontend
+      ports:
+      - protocol: TCP
+        port: 8081
+    - from:
+      - namespaceSelector:
+          matchLabels:
+            team: ops
+      ports:
+      - protocol: TCP
+        port: 8443
+  ```
+  ```bash
+  vi api-ingress.yaml
+  kubectl apply -f api-ingress.yaml
+  kubectl -n netpol-cross describe networkpolicy api-ingress
+  ```
+
+  Why: two separate `- from:` rules, each with its own port. One rule with both peers opens both ports to both sources.
+  Why: a `podSelector` without a `namespaceSelector` matches pods in the policy's own namespace only.
