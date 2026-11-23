@@ -33,6 +33,9 @@ provision:
   - mode: system
     script: |
       #!/bin/bash
+      # CKS hub: no automatic Ubuntu updates. unattended-upgrades restarted
+      # systemd and every service (the exam desktop too) during practice.
+      systemctl disable --now apt-daily.timer apt-daily-upgrade.timer || true
       apt-get update -qq || true
 
 containerd:
