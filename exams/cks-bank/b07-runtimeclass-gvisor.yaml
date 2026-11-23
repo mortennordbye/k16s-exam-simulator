@@ -12,3 +12,41 @@ description: |
 
   Do not change deployment `ledger`.
 hint: "The field is `spec.template.spec.runtimeClassName`. Inside a gVisor sandbox `dmesg` shows the gVisor kernel messages."
+solution: |
+  `ssh controlplane`
+
+  Create the RuntimeClass:
+  ```yaml
+  apiVersion: node.k8s.io/v1
+  kind: RuntimeClass
+  metadata:
+    name: gvisor
+  handler: runsc
+  ```
+  ```bash
+  vi rc.yaml
+  kubectl apply -f rc.yaml
+  ```
+
+  Add `runtimeClassName: gvisor` to the pod template of `payments` (under `spec.template.spec`, next to `containers:`):
+  ```bash
+  kubectl -n sandbox edit deployment payments
+  ```
+  ```yaml
+      spec:
+        runtimeClassName: gvisor
+        containers:
+        - name: app
+  ```
+
+  Wait for the new pods, then save `dmesg` from one of them:
+  ```bash
+  kubectl -n sandbox rollout status deployment payments
+  mkdir -p /opt/cks-gvisor
+  kubectl -n sandbox exec deploy/payments -- dmesg > /opt/cks-gvisor/dmesg.txt
+  cat /opt/cks-gvisor/dmesg.txt
+  ```
+
+  The output must show `Starting gVisor...`.
+
+  Why: `runtimeClassName` goes in the pod template, not in the deployment spec. Do not touch `ledger`.

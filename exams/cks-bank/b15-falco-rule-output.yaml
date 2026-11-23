@@ -16,3 +16,41 @@ description: |
 
   Test it: `kubectl -n falco-lab exec probe -- cat /etc/shadow` must create a line in the new format in `/var/log/falco/alerts.log`.
 hint: "`file_output` in `falco.yaml` (or a file in `/etc/falco/config.d/`). A rule in a later rules file can replace the output of an existing rule with `override: {output: replace}`."
+solution: |
+  `ssh controlplane` and become root with `sudo -i`.
+
+  Turn on file output. Put it in a drop-in file (or change the `file_output` block in `/etc/falco/falco.yaml` the same way):
+  ```yaml
+  file_output:
+    enabled: true
+    keep_alive: false
+    filename: /var/log/falco/alerts.log
+  ```
+  ```bash
+  ls /etc/falco/config.d/
+  vi /etc/falco/config.d/file-output.yaml
+  ```
+
+  Add the rule override at the end of `/etc/falco/falco_rules.local.yaml`:
+  ```yaml
+  - rule: Read sensitive file untrusted
+    output: SENSITIVE-READ file=%fd.name user=%user.name pod=%k8s.pod.name ns=%k8s.ns.name
+    override:
+      output: replace
+  ```
+  ```bash
+  vi /etc/falco/falco_rules.local.yaml
+  ```
+
+  Restart Falco and test:
+  ```bash
+  mkdir -p /var/log/falco
+  systemctl restart falco
+  systemctl status falco
+  kubectl -n falco-lab exec probe -- cat /etc/shadow
+  tail -n 3 /var/log/falco/alerts.log
+  ```
+
+  The new line must start with `SENSITIVE-READ file=/etc/shadow user=root pod=probe ns=falco-lab`.
+
+  Why: `falco_rules.local.yaml` loads after `falco_rules.yaml`. Without `override: {output: replace}` Falco sees a duplicate rule and does not start, or keeps the old output.

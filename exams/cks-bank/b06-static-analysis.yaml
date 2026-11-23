@@ -21,3 +21,62 @@ description: |
   - Remove the hard-coded password.
   - The container must run as the user `appuser`, not as root.
 hint: "`kubesec scan <file>` shows `critical`, `advise` and `passed` lists. A running pod spec cannot get most security changes: delete and create it again."
+solution: |
+  `ssh controlplane`
+
+  Part 1: scan the manifest. `hostPID` and `privileged` are critical:
+  ```bash
+  kubesec scan /opt/cks-static/reporting.yaml
+  vi /opt/cks-static/reporting.yaml
+  ```
+
+  Remove `hostPID: true` and `privileged: true`. Add a memory limit and a hardened securityContext:
+  ```yaml
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: reporting
+    namespace: static
+    labels:
+      app: reporting
+  spec:
+    containers:
+    - name: app
+      image: nginxinc/nginx-unprivileged:1.27-alpine
+      ports:
+      - containerPort: 8080
+      resources:
+        limits:
+          memory: 128Mi
+      securityContext:
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+  ```
+
+  Scan again, then create the pod again from the file:
+  ```bash
+  kubesec scan /opt/cks-static/reporting.yaml
+  kubectl replace --force -f /opt/cks-static/reporting.yaml
+  kubectl -n static get pod reporting
+  ```
+
+  Part 2: edit the Dockerfile:
+  ```bash
+  vi /opt/cks-static/Dockerfile
+  ```
+
+  Change `FROM ubuntu:latest` to `FROM ubuntu:24.04`, delete the line `ENV DB_PASSWORD=Sup3rS3cret!`, and change `USER root` to `USER appuser`. Keep the `useradd` line. The result:
+  ```dockerfile
+  FROM ubuntu:24.04
+  RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
+      && rm -rf /var/lib/apt/lists/*
+  RUN useradd -u 10001 -m appuser
+  COPY app.sh /app/app.sh
+  USER appuser
+  CMD ["/app/app.sh"]
+  ```
+
+  Why: the grader scans both the file and the running pod. `kubectl apply` cannot change a running pod's securityContext, so use `replace --force`.
+  Why: the last `USER` line decides the user. Keep the `useradd` line, or `appuser` does not exist.

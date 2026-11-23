@@ -13,3 +13,59 @@ description: |
   2. Enable the `ImagePolicyWebhook` admission plugin in the kube-apiserver on `controlplane` and use `/etc/kubernetes/policywebhook/admission_config.yaml` as the admission control configuration. Keep the plugins that are already enabled.
   3. Test it: the backend denies images with the `latest` tag in namespace `team-red`. A pod with image `nginx:latest` in `team-red` must be rejected.
 hint: "Look at `--enable-admission-plugins` and `--admission-control-config-file`. The kube-apiserver container must be able to read the files in `/etc/kubernetes/policywebhook`."
+solution: |
+  `ssh controlplane` and become root with `sudo -i`.
+
+  In `/etc/kubernetes/policywebhook/admission_config.yaml` change one line:
+  ```yaml
+        defaultAllow: false
+  ```
+
+  In `/etc/kubernetes/policywebhook/kubeconf` set the backend URL:
+  ```yaml
+      server: https://image-bouncer.k16s.local:8443/review
+  ```
+  ```bash
+  vi /etc/kubernetes/policywebhook/admission_config.yaml
+  vi /etc/kubernetes/policywebhook/kubeconf
+  ```
+
+  Back up the kube-apiserver manifest, then edit it:
+  ```bash
+  cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/kube-apiserver.yaml.bak
+  vi /etc/kubernetes/manifests/kube-apiserver.yaml
+  ```
+
+  Add `ImagePolicyWebhook` to the existing plugin list (keep `NodeRestriction`) and add the config file flag:
+  ```yaml
+      - --enable-admission-plugins=NodeRestriction,ImagePolicyWebhook
+      - --admission-control-config-file=/etc/kubernetes/policywebhook/admission_config.yaml
+  ```
+
+  Add under `volumeMounts:`:
+  ```yaml
+      - name: policywebhook
+        mountPath: /etc/kubernetes/policywebhook
+        readOnly: true
+  ```
+
+  Add under `volumes:`:
+  ```yaml
+    - name: policywebhook
+      hostPath:
+        path: /etc/kubernetes/policywebhook
+        type: DirectoryOrCreate
+  ```
+
+  Wait for the kube-apiserver, then test:
+  ```bash
+  watch crictl ps --name kube-apiserver
+  kubectl get pod -n kube-system
+  kubectl -n team-red run test1 --image=nginx:latest
+  kubectl -n team-red run test2 --image=nginx:1.27-alpine --dry-run=server
+  ```
+
+  The first command must fail with a message from the image policy webhook. The second must pass.
+
+  Why: do not replace the plugin list, add to it. Removing `NodeRestriction` loses points.
+  Why: the kubeconf and the CA file are read inside the apiserver container, so the whole directory needs a hostPath mount.

@@ -10,3 +10,41 @@ description: |
 
   No pod that breaks the `restricted` standard may stay in the namespace.
 hint: "Labels: `pod-security.kubernetes.io/<mode>=<level>`. Restricted needs runAsNonRoot, allowPrivilegeEscalation false, all capabilities dropped and a seccomp profile."
+solution: |
+  `ssh controlplane`
+
+  Label the namespace:
+  ```bash
+  kubectl label ns secure-apps pod-security.kubernetes.io/enforce=restricted pod-security.kubernetes.io/warn=restricted --overwrite
+  ```
+
+  The label does not remove running pods. Fix the deployment so its new pods pass `restricted`:
+  ```bash
+  kubectl -n secure-apps edit deployment web
+  ```
+
+  Add a pod `securityContext` and a container `securityContext` in the pod template:
+  ```yaml
+      spec:
+        securityContext:
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
+        containers:
+        - name: web
+          image: nginxinc/nginx-unprivileged:1.27-alpine
+          ports:
+          - containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+  ```
+
+  The rollout replaces all old pods:
+  ```bash
+  kubectl -n secure-apps rollout status deployment web
+  kubectl -n secure-apps get pods
+  ```
+
+  Why: enforce mode only checks new pods. The old non-compliant pods stay until the deployment rolls them out.

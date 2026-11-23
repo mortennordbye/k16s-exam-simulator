@@ -14,3 +14,77 @@ description: |
 
   All other traffic of these pods must keep working. For example `backend` still reaches `other`, and `frontend` still reaches `database` (DNS included).
 hint: "Policy 1 uses `ingress` with `fromEndpoints` and `toPorts`. Policies 2 and 3 use `egressDeny` with `toEndpoints` and `toEntities: [world]`. A policy with only deny rules also puts the pods into default deny for that direction: add `egress: [{toEntities: [all]}]`, or set `enableDefaultDeny: {egress: false}`."
+solution: |
+  `ssh cilium-cp`, then `sudo -i` and `export KUBECONFIG=/etc/kubernetes/admin.conf`.
+
+  Write the three policies into one file:
+  ```yaml
+  apiVersion: cilium.io/v2
+  kind: CiliumNetworkPolicy
+  metadata:
+    name: backend-ingress
+    namespace: team-blue
+  spec:
+    endpointSelector:
+      matchLabels:
+        app: backend
+    ingress:
+    - fromEndpoints:
+      - matchLabels:
+          app: frontend
+      toPorts:
+      - ports:
+        - port: "80"
+          protocol: TCP
+  ---
+  apiVersion: cilium.io/v2
+  kind: CiliumNetworkPolicy
+  metadata:
+    name: backend-deny-database
+    namespace: team-blue
+  spec:
+    endpointSelector:
+      matchLabels:
+        app: backend
+    egress:
+    - toEntities:
+      - all
+    egressDeny:
+    - toEndpoints:
+      - matchLabels:
+          app: database
+  ---
+  apiVersion: cilium.io/v2
+  kind: CiliumNetworkPolicy
+  metadata:
+    name: frontend-deny-world
+    namespace: team-blue
+  spec:
+    endpointSelector:
+      matchLabels:
+        app: frontend
+    enableDefaultDeny:
+      egress: false
+    egressDeny:
+    - toEntities:
+      - world
+  ```
+  ```bash
+  vi cnp.yaml
+  kubectl apply -f cnp.yaml
+  kubectl -n team-blue get cnp
+  ```
+
+  Test:
+  ```bash
+  kubectl -n team-blue exec deploy/frontend -- wget -qO- -T 3 backend
+  kubectl -n team-blue exec deploy/other -- wget -qO- -T 3 backend
+  kubectl -n team-blue exec deploy/backend -- wget -qO- -T 3 database
+  kubectl -n team-blue exec deploy/backend -- wget -qO- -T 3 other
+  kubectl -n team-blue exec deploy/frontend -- wget -qO- -T 3 database
+  ```
+
+  The second and third commands must time out. The others must return the nginx page.
+
+  Why: a policy with only `egressDeny` also switches the pods to default deny for egress, so DNS and all other traffic stop. Add `egress: [{toEntities: [all]}]` or `enableDefaultDeny: {egress: false}`.
+  Why: deny rules win over allow rules, so `toEntities: [all]` together with `egressDeny` still blocks `database`.
