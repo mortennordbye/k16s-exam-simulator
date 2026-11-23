@@ -55,11 +55,11 @@ trap 'echo "__K16S__ failed=$__K16S_FAILS"; builtin exit $(( __K16S_FAILS > 0 ? 
 //   if ! k16s_saved_matches FILE KIND NAME [NAMESPACE]; then echo "FAIL: ..."; exit 1; fi
 // It reads the object KIND/NAME from FILE (multi-document files are fine),
 // lets the API server fill in defaults (create --dry-run=server under a
-// temporary name), and checks that every field of the result outside
-// metadata and status has the same value in the live object. Lists must
-// match item by item. Extra fields that only the cluster sets (nodeName,
-// status) do not count, so a hand-written file and a "kubectl get -o yaml"
-// export both pass.
+// temporary name), and checks that the result and the live object have
+// the same fields and values outside metadata and status, in both
+// directions. Lists must match item by item. Fields that only the cluster
+// sets (status, a scheduled nodeName, the token volume) do not count, so a
+// hand-written file and a "kubectl get -o yaml" export both pass.
 const savedMatchesHelper = `k16s_saved_matches() {
   local file="$1" kind="$2" name="$3" ns="${4:-}"
   [ -f "$file" ] || { echo "saved file $file not found" >&2; return 1; }
@@ -125,7 +125,11 @@ def sub(x, y, path):
             if r: return r
         return None
     return None if x == y else path
-r = sub(a, b, "")
+# Fields that only the cluster sets: the scheduler sets nodeName.
+if isinstance(a.get("spec"), dict) and isinstance(b.get("spec"), dict) and "nodeName" not in a["spec"]:
+    b["spec"].pop("nodeName", None)
+# Both directions: a wrong value and a field missing from the file both count.
+r = sub(a, b, "") or sub(b, a, "")
 if r:
     print("saved file differs from the live object at " + r, file=sys.stderr); sys.exit(1)
 ' "$norm" "$live"
