@@ -69,4 +69,4 @@ solution: |
   kubectl -n seccomp-audit get pod no-seccomp
   ```
 
-  Why: do the audit before the fix, or `no-seccomp` is not in the list. The grader wants the pod Running with pod-level `RuntimeDefault`.
+  Why: do the audit before the fix, or `no-seccomp` is not in the list. The grader wants the pod Running with `RuntimeDefault`, and a full list in the audit file.

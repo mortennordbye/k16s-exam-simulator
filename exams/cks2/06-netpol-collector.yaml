@@ -61,4 +61,5 @@ solution: |
   kubectl -n netpol-logs describe networkpolicy collector-lockdown
   ```
 
-  Why: put both ports in the same egress rule as the `namespaceSelector`. The grader looks for one rule that has 5044 and 9200 together.
+  Why: the egress rule needs both ports, 5044 and 9200. One rule with both ports and two rules with one port each give the same result.
+  Why: list both `Ingress` and `Egress` in `policyTypes`. Without `Egress` the egress rule has no effect.

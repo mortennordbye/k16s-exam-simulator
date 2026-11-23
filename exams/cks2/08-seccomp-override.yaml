@@ -50,6 +50,6 @@ solution: |
   kubectl -n seccomp-override get pod seccomp-override -o yaml | grep -A3 seccompProfile
   ```
 
-  Note: `allow-read.json` allows very few syscalls, so nginx can fail to start. The grader checks only the two seccompProfile blocks and the saved file, not the pod status.
+  Note: `allow-read.json` allows very few syscalls, so nginx can fail to start. The grader does not check the pod status.
 
   Why: the container-level `seccompProfile` overrides the pod-level one. `localhostProfile` is relative to `/var/lib/kubelet/seccomp/`.

@@ -27,4 +27,4 @@ solution: |
   ```
   The last command must show `CA:TRUE`. If it does not, create the certificate again and add `-addext "basicConstraints=critical,CA:TRUE"`.
 
-  Why: the grader checks CN, at least 700 days of validity, and `CA:TRUE`. `-days 730` is easy to forget.
+  Why: the grader checks the CN, 730 days of validity, the key `ca2.key`, and `CA:TRUE`. `-days 730` is easy to forget.
