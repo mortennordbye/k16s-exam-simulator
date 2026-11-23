@@ -2,7 +2,7 @@ id: 13-aa-migrate
 requires: heavy
 title: Replace a Legacy Pod with AppArmor Enforcement
 weight: 5
-context: controlplane
+context: ssh controlplane
 description: |
   A pod `legacy` exists in namespace `apparmor-migrate` without any AppArmor profile.
   AppArmor profile `k8s-deny-proc` is already loaded on the node.

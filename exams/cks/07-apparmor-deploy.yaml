@@ -2,7 +2,7 @@ id: 07-apparmor-deploy
 requires: heavy
 title: Apply an AppArmor Profile to a Deployment
 weight: 5
-context: controlplane
+context: ssh controlplane
 description: |
   A Deployment named `web-aa` exists in the `default` namespace with a single container named `web` (image: `nginx:alpine`).
   The AppArmor profile `k8s-no-proc-write` is already loaded on the node — it denies writes to `/proc/sys/**`.

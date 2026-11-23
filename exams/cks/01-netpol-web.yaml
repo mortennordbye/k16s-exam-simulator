@@ -1,7 +1,7 @@
 id: 01-netpol-web
 title: Restrict Pod Ingress with a NetworkPolicy
 weight: 4
-context: ""
+context: ssh controlplane
 description: |
   A namespace `netpol-web` contains a pod `backend` (label: `app=backend`).
 

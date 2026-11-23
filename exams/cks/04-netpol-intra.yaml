@@ -1,7 +1,7 @@
 id: 04-netpol-intra
 title: Allow Only Intra-Namespace Traffic
 weight: 3
-context: ""
+context: ssh controlplane
 description: |
   In namespace `netpol-intra`, create a NetworkPolicy named `intra-namespace-only` that:
 

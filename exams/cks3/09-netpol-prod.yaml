@@ -1,7 +1,7 @@
 id: 09-netpol-prod
 title: Restrict Ingress to Prod Namespace Pods Only
 weight: 5
-context: ""
+context: ssh controlplane
 description: |
   Namespace `netpol-prod` contains pods with label `app=payments`.
   Namespace `prod-apps` exists but is not yet labelled.

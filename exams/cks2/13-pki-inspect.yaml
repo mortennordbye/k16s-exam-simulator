@@ -1,7 +1,7 @@
 id: 13-pki-inspect
 title: Inspect a Server Certificate
 weight: 3
-context: controlplane
+context: ssh controlplane
 description: |
   A server certificate exists at `/opt/cks2-pki/server.crt`.
 

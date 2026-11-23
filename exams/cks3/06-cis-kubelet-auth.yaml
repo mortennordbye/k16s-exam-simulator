@@ -1,7 +1,7 @@
 id: 06-cis-kubelet-auth
 title: Harden Kubelet Authentication and Authorization (CIS 4.2.1/4.2.2)
 weight: 5
-context: controlplane
+context: ssh controlplane
 description: |
   CIS Benchmarks 4.2.1 and 4.2.2 require that anonymous auth is disabled on the kubelet and that Webhook authorization is used.
 

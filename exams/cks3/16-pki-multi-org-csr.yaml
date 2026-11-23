@@ -1,7 +1,7 @@
 id: 16-pki-multi-org-csr
 title: Create a CSR with Multiple Organizations
 weight: 4
-context: controlplane
+context: ssh controlplane
 description: |
   A private key already exists at `/opt/cks3-pki/alice.key`.
 

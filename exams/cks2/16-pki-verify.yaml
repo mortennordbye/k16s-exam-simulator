@@ -1,7 +1,7 @@
 id: 16-pki-verify
 title: Verify a Certificate Against a CA
 weight: 3
-context: controlplane
+context: ssh controlplane
 description: |
   Two files have been prepared:
   - Certificate to verify: `/opt/cks2-pki/verify.crt`

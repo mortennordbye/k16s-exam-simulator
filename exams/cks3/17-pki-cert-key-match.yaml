@@ -1,7 +1,7 @@
 id: 17-pki-cert-key-match
 title: Determine Whether a Certificate and Key Match
 weight: 3
-context: controlplane
+context: ssh controlplane
 description: |
   Files `/opt/cks3-pki/check.crt` and `/opt/cks3-pki/check.key` exist on the node.
   One of them may have been replaced — they may or may not form a matching pair.

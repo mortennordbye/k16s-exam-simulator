@@ -1,7 +1,7 @@
 id: 07-cis-etcd-cert-auth
 title: Enable etcd Client and Peer Certificate Auth (CIS 2.1/2.2)
 weight: 4
-context: controlplane
+context: ssh controlplane
 description: |
   CIS Benchmarks 2.1 and 2.2 require that etcd enforces TLS certificate authentication for client and peer connections.
 

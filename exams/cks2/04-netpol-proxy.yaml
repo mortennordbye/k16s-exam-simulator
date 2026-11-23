@@ -1,7 +1,7 @@
 id: 04-netpol-proxy
 title: Lock Down Proxy Pods with Ingress and Egress Allowlists
 weight: 5
-context: ""
+context: ssh controlplane
 description: |
   Namespace `netpol-proxy` contains pods with label `app=proxy`.
   Namespace `edge` exists but is not yet labelled.

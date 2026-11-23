@@ -1,7 +1,7 @@
 id: 15-pki-self-signed
 title: Create a Self-Signed Certificate
 weight: 4
-context: controlplane
+context: ssh controlplane
 description: |
   A private key exists at `/opt/cks2-pki/self.key`.
 

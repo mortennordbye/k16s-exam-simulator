@@ -1,7 +1,7 @@
 id: 08-seccomp-override
 title: Override Pod-Level Seccomp with a Container Localhost Profile
 weight: 6
-context: controlplane
+context: ssh controlplane
 description: |
   A seccomp profile `profiles/allow-read.json` already exists at
   `/var/lib/kubelet/seccomp/profiles/allow-read.json` on `controlplane`.

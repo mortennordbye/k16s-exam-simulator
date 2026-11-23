@@ -1,7 +1,7 @@
 id: 17-pki-ca-cert
 title: Create a Self-Signed CA Certificate
 weight: 5
-context: controlplane
+context: ssh controlplane
 description: |
   A private key exists at `/opt/cks2-pki/ca2.key` (4096-bit RSA).
 

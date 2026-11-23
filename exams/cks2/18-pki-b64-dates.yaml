@@ -1,7 +1,7 @@
 id: 18-pki-b64-dates
 title: Extract Validity Dates from a Base64-Encoded Certificate
 weight: 4
-context: controlplane
+context: ssh controlplane
 description: |
   A base64-encoded certificate exists at `/opt/cks2-pki/embedded-ca.b64`.
 

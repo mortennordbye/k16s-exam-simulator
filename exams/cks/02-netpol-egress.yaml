@@ -1,7 +1,7 @@
 id: 02-netpol-egress
 title: Implement Egress Controls with NetworkPolicy
 weight: 5
-context: ""
+context: ssh controlplane
 description: |
   In namespace `netpol-egress`, create two NetworkPolicies:
 

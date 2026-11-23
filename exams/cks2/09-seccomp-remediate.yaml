@@ -1,7 +1,7 @@
 id: 09-seccomp-remediate
 title: Audit and Remediate Pods Without Seccomp
 weight: 7
-context: controlplane
+context: ssh controlplane
 description: |
   Pod `no-seccomp` exists in namespace `seccomp-audit` without a seccomp profile.
 

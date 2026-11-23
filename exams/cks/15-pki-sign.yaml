@@ -1,7 +1,7 @@
 id: 15-pki-sign
 title: Sign a Certificate Signing Request with a CA
 weight: 5
-context: controlplane
+context: ssh controlplane
 description: |
   A Certificate Authority and a CSR have been prepared at:
   - CA certificate: `/opt/cks-pki/ca.crt`

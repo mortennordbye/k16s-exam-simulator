@@ -1,7 +1,7 @@
 id: 13-pki-keygen
 title: Generate an RSA Private Key
 weight: 3
-context: controlplane
+context: ssh controlplane
 description: |
   Generate a **3072-bit RSA private key** and save it to `/opt/cks-pki/user.key`.
 

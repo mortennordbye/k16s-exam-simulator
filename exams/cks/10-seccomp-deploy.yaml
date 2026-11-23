@@ -1,7 +1,7 @@
 id: 10-seccomp-deploy
 title: Enable RuntimeDefault Seccomp on a Deployment
 weight: 4
-context: ""
+context: ssh controlplane
 description: |
   A Deployment named `seccomp-app` exists in namespace `seccomp-apps`. It currently has no seccomp profile configured.
 

@@ -1,7 +1,7 @@
 id: 14-pki-csr-san
 title: Create a CSR with Subject Alternative Names
 weight: 5
-context: controlplane
+context: ssh controlplane
 description: |
   A private key and a CSR config file have been prepared:
   - Key: `/opt/cks2-pki/svc.key`

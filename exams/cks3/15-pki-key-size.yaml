@@ -1,7 +1,7 @@
 id: 15-pki-key-size
 title: Generate a 3072-bit RSA Private Key
 weight: 3
-context: controlplane
+context: ssh controlplane
 description: |
   1. Create a **3072-bit RSA private key** at `/opt/cks3-pki/user.key`
   2. Set file permissions to `600`

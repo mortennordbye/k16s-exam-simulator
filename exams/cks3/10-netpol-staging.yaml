@@ -1,7 +1,7 @@
 id: 10-netpol-staging
 title: Staging Ingress Allowlist with Multi-Port and CIDR
 weight: 6
-context: ""
+context: ssh controlplane
 description: |
   Namespace `netpol-staging` contains pods with label `app=web`.
   Namespace `ops-team` exists but is not yet labelled.

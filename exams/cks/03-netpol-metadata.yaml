@@ -1,7 +1,7 @@
 id: 03-netpol-metadata
 title: Block Cloud Metadata Endpoint via NetworkPolicy
 weight: 5
-context: ""
+context: ssh controlplane
 description: |
   In namespace `netpol-metadata`, create a NetworkPolicy named `block-metadata` on all pods that:
 

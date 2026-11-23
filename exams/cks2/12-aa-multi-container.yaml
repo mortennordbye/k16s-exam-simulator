@@ -2,7 +2,7 @@ id: 12-aa-multi-container
 requires: heavy
 title: Apply Different AppArmor Profiles to Two Containers
 weight: 7
-context: controlplane
+context: ssh controlplane
 description: |
   Two AppArmor profiles are already loaded on `controlplane`:
   - `k8s-readonly` — denies all file writes

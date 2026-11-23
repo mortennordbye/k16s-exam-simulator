@@ -2,7 +2,7 @@ id: 07-aa-custom-profile
 requires: heavy
 title: Create a Custom AppArmor Profile for /tmp Writes
 weight: 7
-context: controlplane
+context: ssh controlplane
 description: |
   Create and apply a custom AppArmor profile that allows writes to `/tmp` but blocks writes to `/etc`.
 

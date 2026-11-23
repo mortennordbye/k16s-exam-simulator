@@ -1,7 +1,7 @@
 id: 05-netpol-matchexpr
 title: Ingress with matchExpressions Pod Selector
 weight: 6
-context: ""
+context: ssh controlplane
 description: |
   Namespace `netpol-expressions` contains:
   - Pods with label `app=backend`

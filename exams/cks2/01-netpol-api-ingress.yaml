@@ -1,7 +1,7 @@
 id: 01-netpol-api-ingress
 title: Cross-Namespace Ingress for API Pods
 weight: 4
-context: ""
+context: ssh controlplane
 description: |
   Namespace `netpol-cross` contains pods with labels `app=api` and `role=frontend`.
   Namespace `ops-tools` exists but is not yet labelled.

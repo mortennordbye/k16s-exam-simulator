@@ -1,7 +1,7 @@
 id: 02-netpol-db-egress
 title: Restrict Backend Egress to Database and DNS
 weight: 5
-context: ""
+context: ssh controlplane
 description: |
   Namespace `netpol-db-egress` contains pods with label `app=backend`.
   Namespace `data-store` exists (unlabelled) and contains pods with label `app=db`.

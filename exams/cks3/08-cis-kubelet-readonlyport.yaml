@@ -1,7 +1,7 @@
 id: 08-cis-kubelet-readonlyport
 title: Disable Kubelet Read-Only Port (CIS 4.2.4)
 weight: 3
-context: controlplane
+context: ssh controlplane
 description: |
   CIS Benchmark 4.2.4 requires that the kubelet read-only port is disabled.
 

@@ -1,7 +1,7 @@
 id: 01-cis-kube-bench-master
 title: Run kube-bench for Control Plane Checks
 weight: 4
-context: controlplane
+context: ssh controlplane
 description: |
   Run kube-bench targeting the control plane (master) checks.
 

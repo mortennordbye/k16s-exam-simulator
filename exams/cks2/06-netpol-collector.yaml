@@ -1,7 +1,7 @@
 id: 06-netpol-collector
 title: Lock Down Log Collector Ingress and Egress
 weight: 5
-context: ""
+context: ssh controlplane
 description: |
   Namespace `netpol-logs` contains pods with labels `app=collector` and `role=shipper`.
   Namespace `logging` exists but is not yet labelled.

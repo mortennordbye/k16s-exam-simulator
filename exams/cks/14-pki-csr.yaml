@@ -1,7 +1,7 @@
 id: 14-pki-csr
 title: Create a Certificate Signing Request for a User
 weight: 4
-context: controlplane
+context: ssh controlplane
 description: |
   A private key for user **alice** exists at `/opt/cks-pki/alice.key`.
 

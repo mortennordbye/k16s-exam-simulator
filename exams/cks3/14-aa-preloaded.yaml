@@ -2,7 +2,7 @@ id: 14-aa-preloaded
 requires: heavy
 title: Apply a Preloaded AppArmor Profile via Pod Annotation
 weight: 4
-context: controlplane
+context: ssh controlplane
 description: |
   AppArmor profile `k8s-no-proc-write` is already loaded on the controlplane node.
 

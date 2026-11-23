@@ -1,7 +1,7 @@
 id: 11-seccomp-unconfined
 title: Replace an Unconfined Pod with RuntimeDefault Seccomp
 weight: 4
-context: ""
+context: ssh controlplane
 description: |
   A Pod named `unconfined-pod` exists in namespace `seccomp-fix` with its seccomp profile explicitly set to `Unconfined`. This is a security risk.
 

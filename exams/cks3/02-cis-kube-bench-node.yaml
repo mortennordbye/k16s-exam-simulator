@@ -1,7 +1,7 @@
 id: 02-cis-kube-bench-node
 title: Run kube-bench for Node Checks
 weight: 4
-context: controlplane
+context: ssh controlplane
 description: |
   Run kube-bench targeting worker node checks.
 

@@ -2,7 +2,7 @@ id: 11-aa-read-hosts
 requires: heavy
 title: Create an AppArmor Profile Restricting /proc/sys Writes
 weight: 5
-context: controlplane
+context: ssh controlplane
 description: |
   Create and apply a custom AppArmor profile that allows reading `/etc/hosts` but
   denies writing to the `/proc/sys` filesystem.
