@@ -498,6 +498,7 @@
 
             {#if currentQuestion.context}
               <div role="presentation" onclick={copyClick} class="rounded border border-[#3b82f6]/60 bg-[#1e3a8a]/30 p-2.5 text-xs text-slate-300 [&_code]:cursor-pointer">
+                {#if !isExam}<div class="mb-1">First click <strong class="text-slate-100">Setup Env</strong> (bottom left). It creates the namespaces and objects of this task.</div>{/if}
                 Solve this task on: <code class="bg-[#2a2f42] px-1 rounded text-slate-100">{currentQuestion.context}</code>
               </div>
             {/if}
