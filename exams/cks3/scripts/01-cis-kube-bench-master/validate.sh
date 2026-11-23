@@ -28,4 +28,19 @@ if [[ "$COUNT" != "$ACTUAL" ]]; then
   exit 1
 fi
 
+if ! grep -q '^\[INFO\] 1 ' /opt/cks3-cis/kube-bench-master.txt; then
+  echo "FAIL: kube-bench-master.txt has no master (section 1) checks; use --targets master"
+  exit 1
+fi
+
+if grep -q '^\[INFO\] 4 ' /opt/cks3-cis/kube-bench-master.txt; then
+  echo "FAIL: kube-bench-master.txt also has node (section 4) checks; run only --targets master"
+  exit 1
+fi
+
+if ! grep -q '^== Summary master ==' /opt/cks3-cis/kube-bench-master.txt; then
+  echo "FAIL: kube-bench-master.txt is not the full output (no '== Summary master ==' line)"
+  exit 1
+fi
+
 echo "PASS: kube-bench master output saved; FAIL count $COUNT is correct"
