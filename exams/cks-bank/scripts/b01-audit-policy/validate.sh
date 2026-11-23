@@ -27,6 +27,9 @@ if [[ "$READY" == "yes" ]]; then
   kubectl -n default run "p-$TAG" --image=nginx:1.27-alpine --dry-run=server -o name >/dev/null 2>&1
   kubectl -n prod-secure create deployment "d-$TAG" --image=nginx:1.27-alpine --dry-run=server -o name >/dev/null 2>&1
   kubectl -n prod-secure create configmap "c-$TAG" --from-literal=k=v --dry-run=server -o name >/dev/null 2>&1
+  kubectl -n default create secret generic "s-$TAG" --from-literal=k=v --dry-run=server -o name >/dev/null 2>&1
+  kubectl -n default create deployment "d-$TAG" --image=nginx:1.27-alpine --dry-run=server -o name >/dev/null 2>&1
+  kubectl -n default get pods -o name >/dev/null 2>&1
   sleep 3
 fi
 EVENTS=$(python3 - "$LOG" "$START" <<'PY' 2>/dev/null
@@ -67,6 +70,21 @@ fi
 
 if ! ev "e=d.get('prod-secure/deployments',[]); assert e and all(x[0]=='Request' for x in e)"; then
   echo "FAIL: a deployment created in namespace prod-secure was not logged at level Request"
+  exit 1
+fi
+
+if ! ev "assert d and not d.get('default/secrets')"; then
+  echo "FAIL: a secret created in namespace default was logged: the secrets rule must only match namespace prod-secure"
+  exit 1
+fi
+
+if ! ev "assert d and not d.get('default/deployments')"; then
+  echo "FAIL: a deployment created in namespace default was logged: the deployments rule must only match namespace prod-secure"
+  exit 1
+fi
+
+if ! ev "assert d.get('default/pods') and not any(x[2] in ('get','list','watch') for x in d['default/pods'])"; then
+  echo "FAIL: a pod list request was logged: the pods rule must only match create, update, patch and delete"
   exit 1
 fi
 

@@ -30,6 +30,23 @@ if ! good "$LIVE" || ! good "$FILE"; then
   exit 1
 fi
 
+if ! python3 - "$F" <<'PY' >/dev/null 2>&1
+import sys, yaml
+docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if isinstance(d, dict) and d.get("kind") == "Pod"]
+c = docs[0]["spec"]["containers"]
+assert docs[0]["metadata"]["name"] == "reporting"
+assert [(x["name"], x["image"]) for x in c] == [("app", "nginxinc/nginx-unprivileged:1.27-alpine")]
+PY
+then
+  echo "FAIL: $F must keep pod reporting with container app and image nginxinc/nginx-unprivileged:1.27-alpine"
+  exit 1
+fi
+
+if [[ "$(kubectl -n static get pod reporting -o jsonpath='{.spec.containers[*].name}' 2>/dev/null)" != "app" ]]; then
+  echo "FAIL: the running pod reporting must keep its container name app"
+  exit 1
+fi
+
 if ! grep -qE '^FROM[[:space:]]+(docker\.io/(library/)?)?ubuntu:24\.04([[:space:]]|$)' "$D" 2>/dev/null; then
   echo "FAIL: $D must use the base image ubuntu:24.04"
   exit 1

@@ -33,6 +33,25 @@ if [[ "$NODE" != "/True" || "${DNS:-0}" -lt 1 ]]; then
   exit 1
 fi
 
+if ! R "grep -q '/core:/stable:/v1.37/' /etc/apt/sources.list.d/kubernetes.list && ! grep -q '/core:/stable:/v1.36/' /etc/apt/sources.list.d/kubernetes.list"; then
+  echo "FAIL: /etc/apt/sources.list.d/kubernetes.list on cilium-cp does not use the v1.37 repository instead of v1.36"
+  exit 1
+fi
+
+LATEST=$(R "apt-cache madison kubeadm" | awk '{print $3}' | grep '^1\.37\.' | sort -V | tail -1)
+LATEST=${LATEST%%-*}
+SERVER2=$(RK "version -o json" | python3 -c 'import sys,json; print(json.load(sys.stdin)["serverVersion"]["gitVersion"])' 2>/dev/null)
+if [[ -z "$LATEST" || "$SERVER2" != "v$LATEST" ]]; then
+  echo "FAIL: the control plane does not run the latest v1.37 patch release (latest: v${LATEST:-unknown}, running: ${SERVER2:-unknown})"
+  exit 1
+fi
+
+VERS="$(R kubeadm version -o short) $(RK "get node cilium-cp -o jsonpath='{.status.nodeInfo.kubeletVersion}'") $(R "kubectl version --client -o json" | python3 -c 'import sys,json; print(json.load(sys.stdin)["clientVersion"]["gitVersion"])' 2>/dev/null) $SERVER2"
+if [[ "$(echo "$VERS" | tr ' ' '\n' | sort -u | grep -c .)" != "1" || "$VERS" != v1.37.* ]]; then
+  echo "FAIL: kubeadm, kubelet, kubectl and the control plane must run the same v1.37 version (got: $VERS)"
+  exit 1
+fi
+
 HELD=$(R apt-mark showhold | sort | tr '\n' ' ')
 if [[ "$HELD" != *kubeadm* || "$HELD" != *kubectl* || "$HELD" != *kubelet* ]]; then
   echo "FAIL: kubeadm, kubelet and kubectl are not all on hold on cilium-cp (held: ${HELD:-none})"
@@ -41,6 +60,12 @@ fi
 
 if ! R "grep -q 'cilium-cp' /opt/cks-upgrade/nodes.txt && grep -q 'v1\.37\.' /opt/cks-upgrade/nodes.txt"; then
   echo "FAIL: /opt/cks-upgrade/nodes.txt on cilium-cp does not hold the kubectl get nodes output with v1.37"
+  exit 1
+fi
+
+KV=$(RK "get node cilium-cp -o jsonpath='{.status.nodeInfo.kubeletVersion}'")
+if [[ -z "$KV" ]] || ! R "awk '\$1==\"cilium-cp\" && \$2==\"Ready\" && \$NF==\"$KV\"' /opt/cks-upgrade/nodes.txt | grep -q ."; then
+  echo "FAIL: /opt/cks-upgrade/nodes.txt does not show node cilium-cp as Ready (not cordoned) with version ${KV:-unknown}: save it after the upgrade and uncordon"
   exit 1
 fi
 
