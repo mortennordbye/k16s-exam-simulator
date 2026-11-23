@@ -60,4 +60,9 @@ if [[ ! -f /opt/cks-security/hardened.yaml ]]; then
   exit 1
 fi
 
+if ! k16s_saved_matches /opt/cks-security/hardened.yaml Pod hardened default; then
+  echo "FAIL: /opt/cks-security/hardened.yaml does not match the live Pod hardened"
+  exit 1
+fi
+
 echo "PASS: pod hardened is running with AppArmor k8s-no-proc-write and seccomp RuntimeDefault"

@@ -15,6 +15,11 @@ if ! grep -qE '^\[(PASS|FAIL|WARN|INFO)\] 1\.[1-4]\.' "$F"; then
   exit 1
 fi
 
+if ! grep -qE '^\[(PASS|FAIL|WARN)\] 1\.3\.2 ' "$F" || ! grep -qE '^\[(PASS|FAIL|WARN)\] 1\.4\.1 ' "$F"; then
+  echo "FAIL: $F does not hold the full master run (checks 1.3.2 and 1.4.1 are missing)"
+  exit 1
+fi
+
 if ! flag kube-controller-manager || ! ready kube-controller-manager; then
   echo "FAIL: 1.3.2: the running kube-controller-manager does not use --profiling=false, or its pod is not Ready"
   exit 1

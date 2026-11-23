@@ -64,6 +64,17 @@ sys.exit(1)
   exit 1
 fi
 
+if ! kubectl -n default get pod seccomp-mkdir -o json 2>/dev/null | python3 -c '
+import sys, json
+c = json.load(sys.stdin)["spec"]["containers"][0]
+assert c["image"] in ("busybox:latest", "docker.io/library/busybox:latest")
+cmd = (c.get("command") or []) + (c.get("args") or [])
+assert cmd == ["sleep", "3600"] or (len(cmd) == 3 and cmd[0] in ("sh", "/bin/sh") and cmd[1] == "-c" and cmd[2].strip() == "sleep 3600")
+' 2>/dev/null; then
+  echo "FAIL: pod seccomp-mkdir must use image busybox:latest and command sleep 3600"
+  exit 1
+fi
+
 # Behaviour: mkdir must fail in the running pod
 if [[ "${STATUS%%/*}" != "Running" ]] || kubectl exec "$POD" -- mkdir "/tmp/k16s-probe-$RANDOM" >/dev/null 2>&1; then
   echo "FAIL: mkdir still works in pod seccomp-mkdir: the profile is not active"

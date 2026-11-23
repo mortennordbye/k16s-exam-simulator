@@ -29,4 +29,15 @@ if [[ "$AA" != "ok" ]] || kubectl -n apparmor-hosts exec hosts-check -c app -- t
   exit 1
 fi
 
+if ! kubectl -n apparmor-hosts get pod hosts-check -o json 2>/dev/null | python3 -c '
+import sys, json
+c = [x for x in json.load(sys.stdin)["spec"]["containers"] if x["name"] == "app"][0]
+assert c["image"] in ("busybox:1.37", "docker.io/library/busybox:1.37")
+cmd = (c.get("command") or []) + (c.get("args") or [])
+assert cmd == ["sleep", "3600"] or (len(cmd) == 3 and cmd[0] in ("sh", "/bin/sh") and cmd[1] == "-c" and cmd[2].strip() == "sleep 3600")
+' 2>/dev/null; then
+  echo "FAIL: container app of pod hosts-check must use image busybox:1.37 and command sleep 3600"
+  exit 1
+fi
+
 echo "PASS: profile $NAME is loaded and enforced on container app of pod hosts-check"

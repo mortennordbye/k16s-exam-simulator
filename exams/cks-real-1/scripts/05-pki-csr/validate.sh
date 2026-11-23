@@ -52,4 +52,21 @@ if ! openssl verify -CAfile /etc/kubernetes/pki/ca.crt "$CRT" >/dev/null 2>&1 ||
   exit 1
 fi
 
+KEYSUM=$(openssl pkey -in /opt/cks-pki/alice.key -pubout -outform der 2>/dev/null | sha256sum)
+if [[ "$(kubectl get csr alice -o jsonpath='{.spec.request}' 2>/dev/null | base64 -d 2>/dev/null | openssl req -noout -pubkey 2>/dev/null | openssl pkey -pubin -outform der 2>/dev/null | sha256sum)" != "$KEYSUM" ]]; then
+  echo "FAIL: CertificateSigningRequest alice does not hold the CSR made from /opt/cks-pki/alice.key"
+  exit 1
+fi
+
+if [[ "$(openssl x509 -in "$CRT" -noout -pubkey 2>/dev/null | openssl pkey -pubin -outform der 2>/dev/null | sha256sum)" != "$KEYSUM" ]]; then
+  echo "FAIL: $CRT is not the certificate issued for the key /opt/cks-pki/alice.key"
+  exit 1
+fi
+
+CRTSUBJ=$(openssl x509 -in "$CRT" -noout -subject 2>/dev/null)
+if ! grep -qE 'O *= *dev([,/ ]|$)' <<< "$CRTSUBJ" || ! grep -qE 'O *= *ops([,/ ]|$)' <<< "$CRTSUBJ"; then
+  echo "FAIL: $CRT does not have both groups O=dev and O=ops in its subject (got: ${CRTSUBJ:-none})"
+  exit 1
+fi
+
 echo "PASS: alice.csr has subject CN=alice O=dev O=ops, CSR alice is approved and alice.crt is issued"

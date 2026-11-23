@@ -52,6 +52,17 @@ print('ok')
   exit 1
 fi
 
+if ! kubectl -n default get pod deny-etc-pod -o json 2>/dev/null | python3 -c '
+import sys, json
+c = [x for x in json.load(sys.stdin)["spec"]["containers"] if x["name"] == "deny-etc"][0]
+assert c["image"] in ("busybox:latest", "docker.io/library/busybox:latest")
+cmd = (c.get("command") or []) + (c.get("args") or [])
+assert cmd == ["sleep", "3600"] or (len(cmd) == 3 and cmd[0] in ("sh", "/bin/sh") and cmd[1] == "-c" and cmd[2].strip() == "sleep 3600")
+' 2>/dev/null; then
+  echo "FAIL: container deny-etc of pod deny-etc-pod must use image busybox:latest and command sleep 3600"
+  exit 1
+fi
+
 # Check test output file exists and shows permission denied
 if [[ ! -f /opt/cks-apparmor/deny-etc-test.txt ]]; then
   echo "FAIL: test output not saved to /opt/cks-apparmor/deny-etc-test.txt"

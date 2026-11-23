@@ -44,4 +44,24 @@ if ! R "grep -q 'cilium-cp' /opt/cks-upgrade/nodes.txt && grep -q 'v1\.37\.' /op
   exit 1
 fi
 
+if ! R "grep -qE '^[^#]*/core:/stable:/v1\.37/' /etc/apt/sources.list.d/kubernetes.list && ! grep -qE '^[^#]*/core:/stable:/v1\.36/' /etc/apt/sources.list.d/kubernetes.list"; then
+  echo "FAIL: /etc/apt/sources.list.d/kubernetes.list on cilium-cp does not point to the v1.37 repository (and not to v1.36)"
+  exit 1
+fi
+
+LATEST=$(R "apt-cache madison kubeadm" | awk -F'|' '{gsub(/ /, "", $2); print $2}' | grep -E '^1\.37\.' | sed 's/-.*//' | sort -V | tail -1)
+SERVERV=$(RK "version -o json" | python3 -c 'import sys,json; print(json.load(sys.stdin)["serverVersion"]["gitVersion"])' 2>/dev/null)
+if [[ -z "$LATEST" || "$SERVERV" != "v$LATEST" ]]; then
+  echo "FAIL: the control plane does not run the latest v1.37 patch release (latest: v${LATEST:-unknown}, running: ${SERVERV:-unknown})"
+  exit 1
+fi
+
+KUBELETV=$(RK "get node cilium-cp -o jsonpath='{.status.nodeInfo.kubeletVersion}'")
+KUBECTLV=$(R "kubectl version --client -o json" | python3 -c 'import sys,json; print(json.load(sys.stdin)["clientVersion"]["gitVersion"])' 2>/dev/null)
+KUBEADMV=$(R kubeadm version -o short)
+if [[ -z "$SERVERV" || "$KUBELETV" != "$SERVERV" || "$KUBECTLV" != "$SERVERV" || "$KUBEADMV" != "$SERVERV" ]]; then
+  echo "FAIL: kubeadm, kubelet and kubectl do not have the same version as the control plane (control plane: ${SERVERV:-unknown}, kubeadm: ${KUBEADMV:-unknown}, kubelet: ${KUBELETV:-unknown}, kubectl: ${KUBECTLV:-unknown})"
+  exit 1
+fi
+
 echo "PASS: cluster cilium runs v1.37 (kubeadm, control plane, kubelet, kubectl) and node cilium-cp is uncordoned"

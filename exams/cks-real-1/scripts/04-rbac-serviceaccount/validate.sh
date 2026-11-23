@@ -23,6 +23,40 @@ if ! { can list pods -n ci && ! can create pods -n ci && ! can get secrets -n ci
   exit 1
 fi
 
+if ! { can get deployments.apps -n ci && can list deployments.apps -n ci && can update deployments.apps -n ci; }; then
+  echo "FAIL: deployer cannot get, list or update deployments in ci"
+  exit 1
+fi
+
+if can deletecollection deployments.apps -n ci; then
+  echo "FAIL: deployer can deletecollection deployments in ci: only get, list, watch, create, update and patch are allowed"
+  exit 1
+fi
+
+if ! can get pods -n ci || can watch pods -n ci || can delete pods -n ci || can update pods -n ci || can patch pods -n ci || can create pods/exec -n ci; then
+  echo "FAIL: deployer must get and list pods in ci, and nothing more on pods (no watch, delete, update, patch or exec)"
+  exit 1
+fi
+
+if can get configmaps -n ci || can list services -n ci || can get serviceaccounts -n ci || can list roles.rbac.authorization.k8s.io -n ci; then
+  echo "FAIL: deployer has access to other resources in ci (configmaps, services, serviceaccounts or roles)"
+  exit 1
+fi
+
+if ! kubectl -n ci get role deployer-role -o json 2>/dev/null | python3 -c '
+import sys, json
+A = {"deployments": {"get", "list", "watch", "create", "update", "patch"}, "pods": {"get", "list"}}
+rules = json.load(sys.stdin).get("rules") or []
+assert rules
+for r in rules:
+    assert not r.get("nonResourceURLs")
+    for res in r.get("resources") or []:
+        assert res in A and set(r.get("verbs") or []) <= A[res]
+' 2>/dev/null; then
+  echo "FAIL: Role deployer-role must hold only the verbs get, list, watch, create, update, patch on deployments and get, list on pods"
+  exit 1
+fi
+
 TPL=$(kubectl -n ci get deployment ci-runner -o jsonpath='{.spec.template.spec.automountServiceAccountToken}' 2>/dev/null)
 SAAM=$(kubectl -n ci get sa deployer -o jsonpath='{.automountServiceAccountToken}' 2>/dev/null)
 RUNNING=$(kubectl -n ci get pods -l app=ci-runner -o json 2>/dev/null | python3 -c '
