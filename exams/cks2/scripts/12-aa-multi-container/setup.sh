@@ -28,16 +28,16 @@ cat > /etc/apparmor.d/k8s-tmpwrite <<'EOF'
 
 profile k8s-tmpwrite flags=(attach_disconnected,mediate_deleted) {
   #include <abstractions/base>
-  file,
+  # No "file," and no "deny /** w": a deny rule wins over an allow rule,
+  # so /tmp would be blocked too. Allow read and exec everywhere, write
+  # only in /tmp and /dev. Any other write is denied.
   network,
   capability,
-  mount,
-  umount,
   signal,
-  ptrace,
-  pivot_root,
-  /tmp/** rw,
-  deny /** w,
+  /** rix,
+  /tmp/** rwk,
+  /dev/** rw,
+  /proc/** r,
 }
 EOF
 apparmor_parser -r -W /etc/apparmor.d/k8s-tmpwrite

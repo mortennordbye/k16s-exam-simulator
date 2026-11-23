@@ -89,6 +89,15 @@ if [[ "$C2_CUR" != k8s-tmpwrite* ]]; then
   exit 1
 fi
 
+# Behaviour: c1 cannot write /tmp, c2 can write /tmp but not /etc.
+C1_TMP=$(kubectl -n apparmor-multi exec multi-aa -c c1 -- sh -c 'touch /tmp/k16s-c1 2>/dev/null && echo yes || echo no' 2>/dev/null || true)
+C2_TMP=$(kubectl -n apparmor-multi exec multi-aa -c c2 -- sh -c 'touch /tmp/k16s-c2 2>/dev/null && echo yes || echo no' 2>/dev/null || true)
+C2_ETC=$(kubectl -n apparmor-multi exec multi-aa -c c2 -- sh -c 'touch /etc/k16s-c2 2>/dev/null && echo yes || echo no' 2>/dev/null || true)
+if [[ "$C1_TMP" != "no" || "$C2_TMP" != "yes" || "$C2_ETC" != "no" ]]; then
+  echo "FAIL: write test: c1 /tmp must fail, c2 /tmp must work, c2 /etc must fail (got c1-tmp=${C1_TMP:-?} c2-tmp=${C2_TMP:-?} c2-etc=${C2_ETC:-?})"
+  exit 1
+fi
+
 check_profile() {
   local ctr="$1"
   local profile="$2"
