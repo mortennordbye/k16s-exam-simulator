@@ -30,4 +30,17 @@ if ! grep -q "RuntimeDefault" /opt/cks-seccomp/seccomp-type.txt; then
   exit 1
 fi
 
+# Rollout complete: all replicas are updated pods, no old pods left
+if ! kubectl get deployment "$DEPLOY" -n "$NS" -o json 2>/dev/null | python3 -c "
+import sys,json
+d=json.load(sys.stdin)
+st=d.get('status',{}); r=d['spec'].get('replicas',1)
+assert st.get('observedGeneration',0)>=d['metadata']['generation']
+assert st.get('updatedReplicas',0)==r and st.get('availableReplicas',0)==r and st.get('replicas',0)==r
+print('ok')
+" 2>/dev/null | grep -q ok; then
+  echo "FAIL: rollout of deployment $DEPLOY is not complete (old pods still run or new pods not available)"
+  exit 1
+fi
+
 echo "PASS: deployment seccomp-app uses RuntimeDefault seccomp; all replicas ready"

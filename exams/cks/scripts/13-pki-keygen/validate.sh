@@ -22,4 +22,10 @@ if ! echo "$KEY_INFO" | grep -q "3072 bit\|Private-Key: (3072 bit)"; then
   exit 1
 fi
 
+# The key must be RSA (a 3072-bit DSA key also prints "3072 bit")
+if ! openssl rsa -in "$KEY" -check -noout &>/dev/null; then
+  echo "FAIL: $KEY is not a valid RSA private key"
+  exit 1
+fi
+
 echo "PASS: /opt/cks-pki/user.key is a 3072-bit RSA key with permissions 0600"

@@ -41,7 +41,7 @@ if [[ "$STATUS" != "Running" ]]; then
 fi
 
 # Check pod has Localhost seccomp with this profile
-POD_JSON=$(kubectl get pod "$POD" -o json)
+POD_JSON=$(kubectl get pod "$POD" -o json 2>/dev/null)
 if ! python3 -c "
 import sys,json
 d=json.load(sys.stdin)
@@ -55,7 +55,7 @@ ctrs=d.get('spec',{}).get('containers',[])
 ctr_sp=next((c.get('securityContext',{}).get('seccompProfile',{}) for c in ctrs), {})
 
 for sp in [pod_sp, ctr_sp]:
-  if sp.get('type')=='Localhost' and 'block-mkdir' in sp.get('localhostProfile',''):
+  if sp.get('type')=='Localhost' and sp.get('localhostProfile','')=='profiles/block-mkdir.json':
     print('ok')
     sys.exit(0)
 
@@ -68,6 +68,45 @@ fi
 # Check copy
 if [[ ! -f "$COPY_PATH" ]]; then
   echo "FAIL: profile not copied to $COPY_PATH"
+  exit 1
+fi
+
+# Container: image busybox:latest, command sleep 3600
+if ! python3 -c "
+import sys,json,re
+d=json.load(sys.stdin)
+def ok(c):
+  img=re.sub(r'^(docker\.io/)?(library/)?','',c.get('image',''))
+  img=img if ':' in img else img+':latest'
+  cmd=' '.join(' '.join((c.get('command') or [])+(c.get('args') or [])).split())
+  return img=='busybox:latest' and re.search(r'(^|[\s/])sleep 3600$', cmd)
+assert any(ok(c) for c in d['spec']['containers'])
+print('ok')
+" <<< "$POD_JSON" 2>/dev/null | grep -q ok; then
+  echo "FAIL: pod $POD needs image busybox:latest and command sleep 3600"
+  exit 1
+fi
+
+# Pod pinned to controlplane
+if [[ "$(kubectl get pod "$POD" -o jsonpath='{.spec.nodeName}' 2>/dev/null)" != "controlplane" ]]; then
+  echo "FAIL: pod $POD is not on node controlplane (nodeName: controlplane)"
+  exit 1
+fi
+
+# Live test: mkdir in the pod must fail
+MKDIR_OUT=$(timeout 20 kubectl exec "$POD" -- mkdir /tmp/k16s-mkdir-check 2>&1)
+if ! grep -qi "not permitted\|permission denied" <<< "$MKDIR_OUT"; then
+  echo "FAIL: mkdir in pod $POD is not blocked (profile not in effect?)"
+  exit 1
+fi
+
+# The copy must have the same content as the profile
+if ! python3 -c "
+import json
+assert json.load(open('$COPY_PATH'))==json.load(open('$PROFILE_PATH'))
+print('ok')
+" 2>/dev/null | grep -q ok; then
+  echo "FAIL: $COPY_PATH is not the same profile as $PROFILE_PATH"
   exit 1
 fi
 
