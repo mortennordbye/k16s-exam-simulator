@@ -11,3 +11,45 @@ description: |
 
   All `2` replicas must be ready. Keep the image.
 hint: "Use the container `securityContext`. Check the pod logs if nginx does not start."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Edit the deployment. The container name is `nginx`:
+  ```bash
+  kubectl -n immutable edit deployment frontend
+  ```
+  Change the pod template like this. Keep the image and the other fields:
+  ```yaml
+  spec:
+    template:
+      spec:
+        containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+          volumeMounts:
+          - name: cache
+            mountPath: /var/cache/nginx
+          - name: run
+            mountPath: /var/run
+          - name: tmp
+            mountPath: /tmp
+        volumes:
+        - name: cache
+          emptyDir: {}
+        - name: run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+  ```
+  ```bash
+  kubectl -n immutable rollout status deployment frontend
+  kubectl -n immutable get pods
+  kubectl -n immutable exec deploy/frontend -- touch /usr/share/nginx/html/x
+  kubectl -n immutable exec deploy/frontend -- touch /tmp/x
+  ```
+  The first `touch` fails with `Read-only file system`. The second works.
+
+  Why: with a read-only root filesystem nginx crashes on start unless each path it writes is a volume. Use three separate `emptyDir` volumes, one per path.

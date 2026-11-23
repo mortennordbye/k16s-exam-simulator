@@ -10,3 +10,70 @@ description: |
   2. Configure the kube-apiserver on `controlplane` to use this file.
   3. Make sure that all existing secrets in namespace `team-green` are stored encrypted in etcd.
 hint: "Use the `identity` provider as the last provider. A secret is only encrypted when it is written again."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Make a random 32-byte key:
+  ```bash
+  head -c 32 /dev/urandom | base64
+  ```
+
+  Write `/etc/kubernetes/enc/encryption.yaml`. Put your key in `secret`:
+  ```yaml
+  apiVersion: apiserver.config.k8s.io/v1
+  kind: EncryptionConfiguration
+  resources:
+  - resources:
+    - secrets
+    providers:
+    - aescbc:
+        keys:
+        - name: key1
+          secret: <your-base64-key>
+    - identity: {}
+  ```
+  ```bash
+  mkdir -p /etc/kubernetes/enc
+  vi /etc/kubernetes/enc/encryption.yaml
+  ```
+
+  Back up the apiserver manifest first:
+  ```bash
+  cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/
+  vi /etc/kubernetes/manifests/kube-apiserver.yaml
+  ```
+  Add the flag to the `command:` list:
+  ```yaml
+      - --encryption-provider-config=/etc/kubernetes/enc/encryption.yaml
+  ```
+  Add a volumeMount to the container `volumeMounts:`:
+  ```yaml
+      - mountPath: /etc/kubernetes/enc
+        name: enc
+        readOnly: true
+  ```
+  Add a volume to `volumes:`:
+  ```yaml
+    - hostPath:
+        path: /etc/kubernetes/enc
+        type: DirectoryOrCreate
+      name: enc
+  ```
+
+  Wait for the apiserver:
+  ```bash
+  watch crictl ps
+  kubectl get --raw=/readyz
+  ```
+
+  Write all secrets in `team-green` again, so they are stored encrypted:
+  ```bash
+  kubectl -n team-green get secrets -o json | kubectl replace -f -
+  ```
+
+  Check one secret in etcd. The value must start with `k8s:enc:aescbc:v1:key1`:
+  ```bash
+  ETCDCTL_API=3 etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/apiserver-etcd-client.crt --key=/etc/kubernetes/pki/apiserver-etcd-client.key get /registry/secrets/team-green/db-creds | head -c 80
+  ```
+
+  Why: the first provider encrypts new writes. `identity` as the last provider keeps old plain text readable. Old secrets stay plain text until you write them again.

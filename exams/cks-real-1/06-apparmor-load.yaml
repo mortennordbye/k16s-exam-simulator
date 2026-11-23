@@ -18,3 +18,44 @@ description: |
   3. **Test** that the profile blocks writes to `/etc`: run
      `kubectl exec deny-etc-pod -c deny-etc -- sh -c 'echo test > /etc/blocked' > /opt/cks-apparmor/deny-etc-test.txt 2>&1`
 hint: "Load with `apparmor_parser -r -W /etc/apparmor.d/k8s-deny-etc`. Apply it with the container field `securityContext.appArmorProfile` (type `Localhost`, `localhostProfile: k8s-deny-etc`)."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Load the profile and check it:
+  ```bash
+  apparmor_parser -r -W /etc/apparmor.d/k8s-deny-etc
+  aa-status | grep k8s-deny-etc
+  ```
+
+  Create the pod:
+  ```yaml
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: deny-etc-pod
+    namespace: default
+  spec:
+    nodeName: controlplane
+    containers:
+    - name: deny-etc
+      image: busybox:latest
+      command: ["sleep", "3600"]
+      securityContext:
+        appArmorProfile:
+          type: Localhost
+          localhostProfile: k8s-deny-etc
+  ```
+  ```bash
+  vi deny-etc-pod.yaml
+  kubectl apply -f deny-etc-pod.yaml
+  kubectl get pod deny-etc-pod -o wide
+  ```
+
+  When the pod is `Running`, run the test exactly as given:
+  ```bash
+  kubectl exec deny-etc-pod -c deny-etc -- sh -c 'echo test > /etc/blocked' > /opt/cks-apparmor/deny-etc-test.txt 2>&1
+  cat /opt/cks-apparmor/deny-etc-test.txt
+  ```
+  The file shows `Permission denied`.
+
+  Why: the profile must be loaded on the node before the pod starts, or the pod fails with a CreateContainerError. `localhostProfile` is the profile name inside the file, not the file path.

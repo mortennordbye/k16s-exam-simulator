@@ -10,3 +10,34 @@ description: |
   2. Make sure the Cilium agent runs with encryption on.
   3. Run `cilium-dbg encrypt status` in the Cilium agent pod and save its output to `/opt/cks-cilium/encrypt-status.txt` on `cilium-cp`.
 hint: "`cilium upgrade --reuse-values --set encryption.enabled=true --set encryption.type=wireguard` (or `cilium config set enable-wireguard true`). Restart the agent if the CLI did not: `kubectl -n kube-system rollout restart ds/cilium`. Then `kubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg encrypt status`."
+solution: |
+  `ssh cilium-cp`, then `sudo -i`
+
+  Find the Cilium version that runs now, so the upgrade keeps it:
+  ```bash
+  cilium version
+  cilium status
+  ```
+
+  Turn on WireGuard and keep all other values. Use the running version for `--version`:
+  ```bash
+  cilium upgrade --version <running-version> --reuse-values --set encryption.enabled=true --set encryption.type=wireguard
+  kubectl -n kube-system get cm cilium-config -o jsonpath='{.data.enable-wireguard}'
+  ```
+  The ConfigMap shows `true`.
+
+  Restart the agent so it reads the new config, and wait:
+  ```bash
+  kubectl -n kube-system rollout restart ds/cilium
+  kubectl -n kube-system rollout status ds/cilium
+  cilium status --wait
+  ```
+
+  Save the status:
+  ```bash
+  kubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg encrypt status > /opt/cks-cilium/encrypt-status.txt
+  cat /opt/cks-cilium/encrypt-status.txt
+  ```
+  The file shows `Encryption: Wireguard` and the interface `cilium_wg0`.
+
+  Why: `--reuse-values` keeps the other Helm values (for example `ipam: kubernetes`). Without `--version` the CLI can also upgrade Cilium to its own default version. The agent pods only use the new setting after a restart.

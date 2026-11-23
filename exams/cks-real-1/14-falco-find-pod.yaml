@@ -12,3 +12,28 @@ description: |
   2. Scale the deployment that owns this pod to `0` replicas. Do not change other deployments.
   3. Write the namespace and the name of the pod to `/opt/cks-falco/suspicious-pod.txt` in the format `<namespace>/<pod-name>`.
 hint: "Falco alerts include `k8s_ns_name` and `k8s_pod_name`. Search the journal for `shadow`."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Search the Falco alerts for the file:
+  ```bash
+  journalctl -u falco --no-pager --since "-10min" | grep shadow | tail -3
+  ```
+  The alert holds `k8s_ns_name=finance` and `k8s_pod_name=reporter-<hash>-<id>`.
+
+  Save the namespace and pod name first, while the pod still exists. Use the name from your alert:
+  ```bash
+  echo "finance/reporter-<hash>-<id>" > /opt/cks-falco/suspicious-pod.txt
+  cat /opt/cks-falco/suspicious-pod.txt
+  ```
+
+  Find the owner and scale it to 0:
+  ```bash
+  kubectl -n finance get pod reporter-<hash>-<id> -o jsonpath='{.metadata.ownerReferences[0].name}'
+  kubectl -n finance get deploy
+  kubectl -n finance scale deployment reporter --replicas=0
+  kubectl -n finance get pods
+  ```
+  Wait until no `reporter` pod is left.
+
+  Why: the pod is owned by a ReplicaSet, and the ReplicaSet by the deployment `reporter`. Deleting the pod alone does not help, the ReplicaSet makes a new one. Write the file before you scale, because the pod name goes away.

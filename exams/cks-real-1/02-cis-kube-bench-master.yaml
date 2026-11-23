@@ -18,3 +18,42 @@ hint: |
   grep -A8 '^1.3.2\|^1.4.1' /opt/cks3-cis/kube-bench-master.txt
   ```
   Add `- --profiling=false` to the `command:` list of both manifests and wait until both pods are Ready.
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Run kube-bench and save the output:
+  ```bash
+  kube-bench run --targets master > /opt/cks3-cis/kube-bench-master.txt
+  grep -E '^\[FAIL\] (1\.3\.2|1\.4\.1)' /opt/cks3-cis/kube-bench-master.txt
+  ```
+
+  Back up both manifests outside the manifests folder:
+  ```bash
+  cp /etc/kubernetes/manifests/kube-controller-manager.yaml /root/
+  cp /etc/kubernetes/manifests/kube-scheduler.yaml /root/
+  ```
+
+  In `/etc/kubernetes/manifests/kube-controller-manager.yaml`, add one line to the `command:` list:
+  ```yaml
+    - command:
+      - kube-controller-manager
+      - --profiling=false
+      # keep all other flags
+  ```
+  In `/etc/kubernetes/manifests/kube-scheduler.yaml`, do the same:
+  ```yaml
+    - command:
+      - kube-scheduler
+      - --profiling=false
+      # keep all other flags
+  ```
+  ```bash
+  vi /etc/kubernetes/manifests/kube-controller-manager.yaml
+  vi /etc/kubernetes/manifests/kube-scheduler.yaml
+  watch crictl ps
+  kubectl -n kube-system get pod kube-controller-manager-controlplane kube-scheduler-controlplane
+  ps -ef | grep -E 'kube-(controller-manager|scheduler)' | grep -o -- '--profiling=false'
+  ```
+  Wait until both pods are `Running` and `1/1` Ready.
+
+  Why: the grader checks the running processes, not only the files. If a pod does not come back, a typo in the manifest is the usual cause: check `crictl ps -a` and `/var/log/pods/`.

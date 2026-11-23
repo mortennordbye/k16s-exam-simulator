@@ -9,3 +9,22 @@ description: |
 
   Delete every binary in `/opt/candidate-binaries` whose SHA512 checksum does not match the official one. Keep the binaries that match and keep `SHA512SUMS.txt`.
 hint: "`sha512sum` computes a checksum. `sha512sum -c` can compare many files at once."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Compare all files with the official checksums:
+  ```bash
+  cd /opt/candidate-binaries
+  sha512sum -c SHA512SUMS.txt
+  ```
+  The output shows `kubelet: FAILED` and `kube-apiserver: FAILED`. The other files show `OK`.
+
+  Delete only the files that failed:
+  ```bash
+  rm kubelet kube-apiserver
+  sha512sum -c SHA512SUMS.txt --ignore-missing
+  ls /opt/candidate-binaries
+  ```
+  The check now shows only `OK` lines. `SHA512SUMS.txt`, `kubectl`, `kubeadm` and `kube-proxy` stay.
+
+  Why: `sha512sum -c` checks every line of the checksum file in one step. Do not delete `SHA512SUMS.txt` or a file that shows `OK`.
