@@ -93,6 +93,17 @@ K16SPY
   python3 -c '
 import sys, json
 a = json.loads(sys.argv[1]); b = json.loads(sys.argv[2])
+def strip_token(o):
+    # ServiceAccount admission adds a projected token volume with a random
+    # name (kube-api-access-xxxxx), different on each create. Drop it.
+    if isinstance(o, dict):
+        for k in ("volumes", "volumeMounts"):
+            if isinstance(o.get(k), list):
+                o[k] = [v for v in o[k] if not str(v.get("name", "")).startswith("kube-api-access-")]
+        for v in o.values(): strip_token(v)
+    elif isinstance(o, list):
+        for v in o: strip_token(v)
+strip_token(a); strip_token(b)
 def sub(x, y, path):
     if isinstance(x, dict):
         if not isinstance(y, dict): return path
