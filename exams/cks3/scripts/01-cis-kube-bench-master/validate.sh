@@ -22,7 +22,7 @@ if ! [[ "$COUNT" =~ ^[0-9]+$ ]]; then
   exit 1
 fi
 
-ACTUAL=$(grep -c '^FAIL' /opt/cks3-cis/kube-bench-master.txt || true)
+ACTUAL=$(grep -c '^\[FAIL\]' /opt/cks3-cis/kube-bench-master.txt || true)
 if [[ "$COUNT" != "$ACTUAL" ]]; then
   echo "FAIL: fail count $COUNT does not match actual FAIL lines in output ($ACTUAL)"
   exit 1
