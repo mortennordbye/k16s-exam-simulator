@@ -12,7 +12,7 @@ description: |
   Save the applied manifest to `/opt/cks-netpol/block-metadata.yaml`.
 hint: "Use an `ipBlock` egress rule with `cidr: 0.0.0.0/0` and `except: [169.254.169.254/32]`. Add a separate egress rule for kube-system DNS. This is a common CKS pattern for blocking IMDS access."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   ```yaml
   apiVersion: networking.k8s.io/v1

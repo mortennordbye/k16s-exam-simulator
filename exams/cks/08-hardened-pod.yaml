@@ -15,7 +15,7 @@ description: |
   Save the applied Pod manifest to `/opt/cks-security/hardened.yaml`.
 hint: "Set `securityContext.seccompProfile.type: RuntimeDefault` at the pod spec level. For AppArmor use the annotation `container.apparmor.security.beta.kubernetes.io/app: localhost/k8s-no-proc-write` or the native container `securityContext.appArmorProfile` field."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   ```yaml
   apiVersion: v1

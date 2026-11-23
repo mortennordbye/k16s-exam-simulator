@@ -15,7 +15,7 @@ description: |
      - `policyTypes`: both `Ingress` and `Egress`
 hint: "The egress rule needs two port entries (5044 and 9200) in a single `egress` rule with a `namespaceSelector` matching `purpose=logging`. Setting `policyTypes: [Ingress, Egress]` enforces both directions."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Label the namespace:
   ```bash

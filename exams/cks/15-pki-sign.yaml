@@ -13,7 +13,7 @@ description: |
   Verify that the resulting certificate validates against the CA.
 hint: "Use `openssl x509 -req -in app.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out app.crt -days 365`. Verify with `openssl verify -CAfile ca.crt app.crt`."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   ```bash
   cd /opt/cks-pki

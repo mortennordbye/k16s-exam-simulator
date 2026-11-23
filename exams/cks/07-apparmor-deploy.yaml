@@ -16,7 +16,7 @@ description: |
   3. Save the updated Deployment manifest to `/opt/cks-apparmor/web-aa.yaml`.
 hint: "Edit the deployment with `kubectl edit` or `kubectl patch`. Use the annotation `container.apparmor.security.beta.kubernetes.io/web: localhost/k8s-no-proc-write` on the Pod template, or the native `securityContext.appArmorProfile` field on the container."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   ```bash
   kubectl edit deployment web-aa

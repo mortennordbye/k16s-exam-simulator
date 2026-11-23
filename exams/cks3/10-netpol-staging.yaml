@@ -21,7 +21,7 @@ hint: |
   Use two separate `ingress` rules: one with `namespaceSelector` listing both ports, and one with `ipBlock` for the CIDR.
   For two ports in one rule, list them as separate entries under `ports:`.
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Label the namespace:
   ```bash

@@ -22,7 +22,7 @@ hint: |
   ```
   The original `legacy` pod does **not** need to be deleted.
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Check that the profile is loaded:
   ```bash

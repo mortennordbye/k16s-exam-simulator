@@ -15,7 +15,7 @@ description: |
      (the file should contain the `OK` line)
 hint: "Redirect the command output: `openssl verify -CAfile verify-ca.crt verify.crt > verify-result.txt 2>&1`. A successful verify prints `verify.crt: OK`."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   ```bash
   openssl verify -CAfile /opt/cks2-pki/verify-ca.crt /opt/cks2-pki/verify.crt > /opt/cks2-pki/verify-result.txt 2>&1

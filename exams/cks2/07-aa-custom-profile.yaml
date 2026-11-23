@@ -35,7 +35,7 @@ hint: |
   ```
   Apply via `securityContext.appArmorProfile` (K8s 1.30+) or the legacy annotation `container.apparmor.security.beta.kubernetes.io/app: localhost/k8s-allow-tmp`.
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Write the profile:
   ```

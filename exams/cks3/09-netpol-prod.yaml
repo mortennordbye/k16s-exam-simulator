@@ -28,7 +28,7 @@ hint: |
   ```
   Using two separate list items would allow either condition — use a single item with both selectors.
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Label the namespace:
   ```bash

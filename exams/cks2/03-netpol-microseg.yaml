@@ -16,7 +16,7 @@ description: |
      - Denies all other egress (`policyTypes: [Egress]`)
 hint: "For deny-all-ingress: `podSelector: {}` selects all pods, and setting `policyTypes: [Ingress]` with no `ingress:` key enforces the deny. For worker-egress-internal: use two separate `egress` rules, each with a `podSelector` and a single port."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Write both policies to one file:
   ```yaml

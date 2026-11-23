@@ -25,7 +25,7 @@ description: |
   4. Save the Pod YAML to `/opt/cks2-apparmor/hosts-check.yaml`
 hint: "In the profile body, use `/etc/hosts r,` to allow reads and `deny /proc/sys/** w,` to block writes. Load with `apparmor_parser -r -W`. Apply via `securityContext.appArmorProfile.localhostProfile: k8s-read-hosts` or the legacy annotation."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Write the profile:
   ```

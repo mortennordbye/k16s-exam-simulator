@@ -11,7 +11,7 @@ description: |
   No pod that breaks the `restricted` standard may stay in the namespace.
 hint: "Labels: `pod-security.kubernetes.io/<mode>=<level>`. Restricted needs runAsNonRoot, allowPrivilegeEscalation false, all capabilities dropped and a seccomp profile."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Label the namespace:
   ```bash

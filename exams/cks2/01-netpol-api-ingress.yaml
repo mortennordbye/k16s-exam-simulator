@@ -15,7 +15,7 @@ description: |
      - Denies all other ingress
 hint: "Use two separate ingress rules — one with `podSelector: {matchLabels: {role: frontend}}` (no namespaceSelector, so it scopes to the same namespace), and one with only `namespaceSelector: {matchLabels: {team: ops}}`."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Label the namespace:
   ```bash

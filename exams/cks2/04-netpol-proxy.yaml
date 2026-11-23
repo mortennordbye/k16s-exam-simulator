@@ -15,7 +15,7 @@ description: |
      - `policyTypes`: both `Ingress` and `Egress` (all other traffic is denied)
 hint: "Set `policyTypes: [Ingress, Egress]` so the policy enforces both directions. Use `namespaceSelector` for the ingress rule and `ipBlock` for the egress rule."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Label the namespace:
   ```bash

@@ -18,7 +18,7 @@ description: |
   3. Copy the profile to `/opt/cks-seccomp/block-mkdir.json`.
 hint: "The profile JSON must have `{\"defaultAction\": \"SCMP_ACT_ALLOW\", \"syscalls\": [{\"names\": [\"mkdir\", \"mkdirat\"], \"action\": \"SCMP_ACT_ERRNO\"}]}`. Reference it in the pod as `seccompProfile.type: Localhost` with `localhostProfile: profiles/block-mkdir.json`."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Write the profile:
   ```json

@@ -29,7 +29,7 @@ hint: |
   "
   ```
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Do the audit first, while the old pod still exists. Print each pod with its pod-level seccomp type:
   ```bash

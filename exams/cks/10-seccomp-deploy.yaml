@@ -10,7 +10,7 @@ description: |
   3. Save the seccomp type string to `/opt/cks-seccomp/seccomp-type.txt`.
 hint: "Add `spec.template.spec.securityContext.seccompProfile.type: RuntimeDefault` to the deployment. Use `kubectl patch`, `kubectl edit`, or a strategic merge patch."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   ```bash
   kubectl edit deployment seccomp-app -n seccomp-apps

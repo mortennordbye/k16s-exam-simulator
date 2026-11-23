@@ -21,7 +21,7 @@ description: |
      - Allows egress to namespace `kube-system` on **UDP port 53** and **TCP port 53**
 hint: "Label the data-store namespace first. The deny-egress-all policy needs an empty `egress: []` list and `policyTypes: [Egress]`. For DNS, use `namespaceSelector` matching the kube-system namespace label `kubernetes.io/metadata.name: kube-system`."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Label the namespace:
   ```bash

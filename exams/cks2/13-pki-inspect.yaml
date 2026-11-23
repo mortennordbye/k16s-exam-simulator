@@ -15,7 +15,7 @@ description: |
   ```
 hint: "Use `openssl x509 -in /opt/cks2-pki/server.crt -noout -text > /opt/cks2-pki/server-crt.txt`. The `-text` flag outputs all fields including SANs."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   ```bash
   openssl x509 -in /opt/cks2-pki/server.crt -noout -text > /opt/cks2-pki/server-crt.txt

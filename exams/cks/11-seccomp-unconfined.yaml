@@ -10,7 +10,7 @@ description: |
   3. Save the new Pod manifest to `/opt/cks-seccomp/fixed-pod.yaml`.
 hint: "Export the pod with `kubectl get pod unconfined-pod -n seccomp-fix -o yaml`, edit the `seccompProfile.type` from `Unconfined` to `RuntimeDefault`, then `kubectl apply` the modified manifest."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Export the pod, then fix it:
   ```bash

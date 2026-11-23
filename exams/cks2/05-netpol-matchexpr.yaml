@@ -24,7 +24,7 @@ hint: |
   ```
   No `namespaceSelector` is needed — an ingress rule with only a `podSelector` and no `namespaceSelector` scopes to the same namespace.
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Write the policy to a file:
   ```yaml

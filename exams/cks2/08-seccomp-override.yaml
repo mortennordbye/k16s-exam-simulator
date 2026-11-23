@@ -17,7 +17,7 @@ description: |
   4. Save the Pod YAML to `/opt/cks2-seccomp/seccomp-override.yaml`
 hint: "Set `securityContext.seccompProfile` at both `spec` level (RuntimeDefault) and at `spec.containers[0]` level (Localhost). The container-level profile takes precedence. The `localhostProfile` path is relative to `/var/lib/kubelet/seccomp/`."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Check that the profile is there:
   ```bash

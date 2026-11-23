@@ -22,7 +22,7 @@ description: |
   - The container must run as the user `appuser`, not as root.
 hint: "`kubesec scan <file>` shows `critical`, `advise` and `passed` lists. A running pod spec cannot get most security changes: delete and create it again."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Part 1: scan the manifest. `hostPID` and `privileged` are critical:
   ```bash

@@ -8,7 +8,7 @@ description: |
   The file permissions must be set to `0600` (owner read/write only).
 hint: "Use `openssl genrsa -out /opt/cks-pki/user.key 3072` then `chmod 600 /opt/cks-pki/user.key`. Verify with `openssl pkey -in user.key -text -noout`."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   ```bash
   mkdir -p /opt/cks-pki

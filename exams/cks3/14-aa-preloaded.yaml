@@ -25,7 +25,7 @@ hint: |
     > /opt/cks3-apparmor/proc-guard-annotations.txt
   ```
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Check that the profile is loaded:
   ```bash

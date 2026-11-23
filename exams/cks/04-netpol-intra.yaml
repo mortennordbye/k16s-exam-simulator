@@ -12,7 +12,7 @@ description: |
   The namespace already has the automatic label `kubernetes.io/metadata.name=netpol-intra`.
 hint: "Use a `namespaceSelector` with `matchLabels: {kubernetes.io/metadata.name: netpol-intra}` combined with an empty `podSelector: {}` to match all pods in the namespace."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   ```yaml
   apiVersion: networking.k8s.io/v1

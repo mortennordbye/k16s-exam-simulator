@@ -13,7 +13,7 @@ description: |
   Do not change deployment `ledger`.
 hint: "The field is `spec.template.spec.runtimeClassName`. Inside a gVisor sandbox `dmesg` shows the gVisor kernel messages."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Create the RuntimeClass:
   ```yaml

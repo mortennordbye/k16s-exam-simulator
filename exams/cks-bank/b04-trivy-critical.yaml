@@ -11,7 +11,7 @@ description: |
   Delete every pod whose image has one or more vulnerabilities with severity `CRITICAL`. Do not delete the other pods.
 hint: "`trivy image --severity CRITICAL <image>` prints only critical findings. The vulnerability DB is already downloaded."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   List the pods and their images:
   ```bash

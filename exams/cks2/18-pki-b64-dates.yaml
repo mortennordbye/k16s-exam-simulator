@@ -14,7 +14,7 @@ description: |
   ```
 hint: "Pipe `base64 -d` directly to `openssl x509` — openssl reads PEM from stdin when no `-in` file is given. The output includes `notBefore=` and `notAfter=` lines."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   ```bash
   base64 -d /opt/cks2-pki/embedded-ca.b64 | openssl x509 -noout -dates > /opt/cks2-pki/embedded-ca-dates.txt

@@ -14,7 +14,7 @@ description: |
   Save the applied NetworkPolicy manifest to `/opt/cks-netpol/web-ingress-allow.yaml`.
 hint: "A NetworkPolicy can have multiple ingress rules. Use `podSelector` for the frontend rule and `namespaceSelector` for the monitoring rule. The monitoring namespace already has label `team=monitoring`."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Write the manifest to the file the task names:
   ```yaml

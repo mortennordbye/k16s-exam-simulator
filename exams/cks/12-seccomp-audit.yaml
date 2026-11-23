@@ -18,7 +18,7 @@ description: |
   3. Copy the profile to `/opt/cks-seccomp/audit-write.json`.
 hint: "Use `SCMP_ACT_LOG` (not ERRNO) to audit without blocking. The localhostProfile path is relative to `/var/lib/kubelet/seccomp/` — so specify `profiles/audit-write.json`."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Write the profile:
   ```json

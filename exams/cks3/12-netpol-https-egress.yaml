@@ -25,7 +25,7 @@ hint: |
   ```
   Add a separate egress rule for DNS: `namespaceSelector` targeting `kube-system` on UDP 53.
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Default deny egress for all pods in the namespace:
   ```yaml

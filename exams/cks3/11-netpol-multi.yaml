@@ -20,7 +20,7 @@ description: |
 hint: |
   Specify both `Ingress` and `Egress` in `policyTypes`. The DNS egress rule uses a `podSelector: {}` with no `namespaceSelector`, which scopes it to the same namespace.
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Label the namespaces:
   ```bash

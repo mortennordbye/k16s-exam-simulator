@@ -36,7 +36,7 @@ hint: |
   Or via pod annotations (one annotation per container):
   `container.apparmor.security.beta.kubernetes.io/c1: localhost/k8s-readonly`
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Check that both profiles are loaded:
   ```bash

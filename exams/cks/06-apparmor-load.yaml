@@ -20,7 +20,7 @@ description: |
      and save the output to `/opt/cks-apparmor/deny-etc-test.txt`.
 hint: "Load with: `apparmor_parser -r -W /etc/apparmor.d/k8s-deny-etc`. Apply via annotation `container.apparmor.security.beta.kubernetes.io/<ctr>: localhost/k8s-deny-etc` or the native `securityContext.appArmorProfile` field (K8s 1.30+)."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Load the profile and check that it is loaded:
   ```bash

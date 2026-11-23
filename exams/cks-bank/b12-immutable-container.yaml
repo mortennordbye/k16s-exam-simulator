@@ -12,7 +12,7 @@ description: |
   All `2` replicas must be ready. Keep the image.
 hint: "Use the container `securityContext`. Check the pod logs if nginx does not start."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Edit the deployment:
   ```bash

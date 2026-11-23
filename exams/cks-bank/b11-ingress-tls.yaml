@@ -13,7 +13,7 @@ description: |
      - TLS for host `shop.k16s.local` with secret `shop-tls`
 hint: "`kubectl create secret tls` and `kubectl create ingress --rule=host/path=service:port,tls=secret`."
 solution: |
-  `ssh controlplane`
+  `ssh controlplane`, then `sudo -i`
 
   Create the TLS secret:
   ```bash
