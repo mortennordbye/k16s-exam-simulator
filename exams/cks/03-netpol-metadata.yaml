@@ -11,3 +11,37 @@ description: |
 
   Save the applied manifest to `/opt/cks-netpol/block-metadata.yaml`.
 hint: "Use an `ipBlock` egress rule with `cidr: 0.0.0.0/0` and `except: [169.254.169.254/32]`. Add a separate egress rule for kube-system DNS. This is a common CKS pattern for blocking IMDS access."
+solution: |
+  `ssh controlplane`
+
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: block-metadata
+    namespace: netpol-metadata
+  spec:
+    podSelector: {}
+    policyTypes:
+    - Egress
+    egress:
+    - to:
+      - ipBlock:
+          cidr: 0.0.0.0/0
+          except:
+          - 169.254.169.254/32
+    - to:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: kube-system
+      ports:
+      - protocol: UDP
+        port: 53
+  ```
+  ```bash
+  mkdir -p /opt/cks-netpol
+  vi /opt/cks-netpol/block-metadata.yaml
+  kubectl apply -f /opt/cks-netpol/block-metadata.yaml
+  ```
+
+  Why: `ipBlock` with `cidr: 0.0.0.0/0` and `except` allows all IPs but one. The first rule has no `ports`, so it allows all ports. Put the DNS peer in a separate rule, else the DNS port limit also applies to the ipBlock.

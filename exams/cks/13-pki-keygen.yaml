@@ -7,3 +7,17 @@ description: |
 
   The file permissions must be set to `0600` (owner read/write only).
 hint: "Use `openssl genrsa -out /opt/cks-pki/user.key 3072` then `chmod 600 /opt/cks-pki/user.key`. Verify with `openssl pkey -in user.key -text -noout`."
+solution: |
+  `ssh controlplane`
+
+  ```bash
+  mkdir -p /opt/cks-pki
+  openssl genrsa -out /opt/cks-pki/user.key 3072
+  chmod 600 /opt/cks-pki/user.key
+  ls -l /opt/cks-pki/user.key
+  openssl pkey -in /opt/cks-pki/user.key -text -noout | head -1
+  ```
+
+  The last line must show `Private-Key: (3072 bit, 2 primes)`.
+
+  Why: the default size is 2048. The key size is the last argument of `openssl genrsa`.

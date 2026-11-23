@@ -12,3 +12,16 @@ description: |
 
   Verify that the resulting certificate validates against the CA.
 hint: "Use `openssl x509 -req -in app.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out app.crt -days 365`. Verify with `openssl verify -CAfile ca.crt app.crt`."
+solution: |
+  `ssh controlplane`
+
+  ```bash
+  cd /opt/cks-pki
+  openssl x509 -req -in app.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out app.crt -days 365
+  openssl verify -CAfile ca.crt app.crt
+  openssl x509 -in app.crt -noout -subject -enddate
+  ```
+
+  `openssl verify` must print `app.crt: OK`.
+
+  Why: `-CAcreateserial` makes the serial file the first time. Without `-days`, the certificate is valid for only 30 days.

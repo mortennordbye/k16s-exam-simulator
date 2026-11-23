@@ -9,3 +9,26 @@ description: |
   2. **Recreate** it with the same image (`nginx:alpine`) but with seccomp set to `RuntimeDefault` at the pod level.
   3. Save the new Pod manifest to `/opt/cks-seccomp/fixed-pod.yaml`.
 hint: "Export the pod with `kubectl get pod unconfined-pod -n seccomp-fix -o yaml`, edit the `seccompProfile.type` from `Unconfined` to `RuntimeDefault`, then `kubectl apply` the modified manifest."
+solution: |
+  `ssh controlplane`
+
+  Export the pod, then fix it:
+  ```bash
+  mkdir -p /opt/cks-seccomp
+  kubectl get pod unconfined-pod -n seccomp-fix -o yaml > /opt/cks-seccomp/fixed-pod.yaml
+  vi /opt/cks-seccomp/fixed-pod.yaml
+  ```
+
+  Change the pod-level seccomp type:
+  ```yaml
+  spec:
+    securityContext:
+      seccompProfile:
+        type: RuntimeDefault
+  ```
+  ```bash
+  kubectl replace --force -f /opt/cks-seccomp/fixed-pod.yaml
+  kubectl get pod unconfined-pod -n seccomp-fix
+  ```
+
+  Why: you cannot change the security context of a running pod. `kubectl replace --force` deletes the pod and creates it again in one step. You can also remove `status:` and other runtime fields from the file to make it clean, but it is not necessary.

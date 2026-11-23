@@ -11,3 +11,33 @@ description: |
 
   Save the applied manifest to `/opt/cks-netpol/allow-ssh-office.yaml`.
 hint: "Use an `ipBlock` ingress rule with `cidr: 203.0.113.0/24` and `except: [203.0.113.128/25]` on port 22."
+solution: |
+  `ssh controlplane`
+
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: allow-ssh-office
+    namespace: netpol-ssh
+  spec:
+    podSelector: {}
+    policyTypes:
+    - Ingress
+    ingress:
+    - from:
+      - ipBlock:
+          cidr: 203.0.113.0/24
+          except:
+          - 203.0.113.128/25
+      ports:
+      - protocol: TCP
+        port: 22
+  ```
+  ```bash
+  mkdir -p /opt/cks-netpol
+  vi /opt/cks-netpol/allow-ssh-office.yaml
+  kubectl apply -f /opt/cks-netpol/allow-ssh-office.yaml
+  ```
+
+  Why: `except` must be inside the `cidr` range. `from` and `ports` are in the same rule, so only TCP 22 is open, and only from that range.

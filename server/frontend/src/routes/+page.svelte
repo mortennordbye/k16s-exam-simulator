@@ -567,6 +567,12 @@
                         {/each}
                       </div>
                     {/if}
+                    {#if currentQuestion.solution}
+                      <div class="text-xs text-slate-400 bg-[#3b4256] border border-green-600 rounded p-3 leading-relaxed">
+                        <div class="text-green-400 font-semibold mb-1">Correct answer</div>
+                        {@html renderGuide(currentQuestion.solution)}
+                      </div>
+                    {/if}
                   </div>
                 </details>
               {/key}

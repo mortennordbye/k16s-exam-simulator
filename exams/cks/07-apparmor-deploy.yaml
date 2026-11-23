@@ -15,3 +15,30 @@ description: |
   2. Wait for the rollout to complete (`kubectl rollout status`).
   3. Save the updated Deployment manifest to `/opt/cks-apparmor/web-aa.yaml`.
 hint: "Edit the deployment with `kubectl edit` or `kubectl patch`. Use the annotation `container.apparmor.security.beta.kubernetes.io/web: localhost/k8s-no-proc-write` on the Pod template, or the native `securityContext.appArmorProfile` field on the container."
+solution: |
+  `ssh controlplane`
+
+  ```bash
+  kubectl edit deployment web-aa
+  ```
+
+  Add `securityContext` to the `web` container in the pod template:
+  ```yaml
+  spec:
+    template:
+      spec:
+        containers:
+        - name: web
+          image: nginx:alpine
+          securityContext:
+            appArmorProfile:
+              type: Localhost
+              localhostProfile: k8s-no-proc-write
+  ```
+  ```bash
+  kubectl rollout status deployment web-aa
+  mkdir -p /opt/cks-apparmor
+  kubectl get deployment web-aa -o yaml > /opt/cks-apparmor/web-aa.yaml
+  ```
+
+  Why: change the pod template (`spec.template.spec`), not the running pods. The rollout makes new pods with the profile. If the profile is not loaded on the node, the new pod stays in `Blocked`.

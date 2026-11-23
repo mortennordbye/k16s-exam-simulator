@@ -13,3 +13,49 @@ description: |
 
   The namespace `netpol-egress` and a `cache` pod (label `app=cache`) in it already exist.
 hint: "A policy with `policyTypes: [Egress]` and an empty `egress: []` array blocks all egress. A second policy can then open specific egress ports using namespaceSelector or podSelector."
+solution: |
+  `ssh controlplane`
+
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: default-deny-egress
+    namespace: netpol-egress
+  spec:
+    podSelector: {}
+    policyTypes:
+    - Egress
+  ---
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: allow-dns-and-cache
+    namespace: netpol-egress
+  spec:
+    podSelector: {}
+    policyTypes:
+    - Egress
+    egress:
+    - to:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: kube-system
+      ports:
+      - protocol: UDP
+        port: 53
+    - to:
+      - podSelector:
+          matchLabels:
+            app: cache
+      ports:
+      - protocol: TCP
+        port: 6379
+  ```
+  ```bash
+  vi egress.yaml
+  kubectl apply -f egress.yaml
+  kubectl get netpol -n netpol-egress
+  ```
+
+  Why: a policy with `policyTypes: [Egress]` and no `egress` rules blocks all egress. The second policy adds the allowed traffic. Policies add up, they never subtract. Every namespace has the label `kubernetes.io/metadata.name`, so use it to select `kube-system`.
