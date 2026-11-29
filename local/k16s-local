@@ -135,6 +135,20 @@ vm_running() {
   [[ "$(limactl list "${1}" --format '{{.Status}}' 2>/dev/null)" == "Running" ]]
 }
 
+# After a resume the VM is up before Kubernetes is. Wait for the API server
+# and all nodes (the workers start with incus autostart), so "ready" is true.
+wait_cluster() {
+  log_step "Waiting for the main cluster (API server and nodes)"
+  local i
+  for i in $(seq 1 90); do
+    limactl shell "${INSTANCE}" -- sudo -i kubectl get --raw=/readyz &>/dev/null && break
+    sleep 2
+  done
+  limactl shell "${INSTANCE}" -- sudo -i kubectl wait --for=condition=Ready node --all --timeout=180s >/dev/null \
+    || die "Main cluster not ready, check with 'make ssh' and 'kubectl get nodes'"
+  log_ok "Main cluster ready"
+}
+
 save_port() {
   mkdir -p "$(dirname "${PORT_FILE}")"
   echo "${1}" > "${PORT_FILE}"
@@ -266,6 +280,7 @@ cmd_up() {
       limactl start "${INSTANCE}"
       log_ok "VM resumed — systemd brings the exam services back up on its own"
     fi
+    wait_cluster
     if [[ "${CILIUM}" == "true" ]]; then
       cilium_build > "${CILIUM_LOG}" 2>&1 || { tail -20 "${CILIUM_LOG}" >&2; die "cilium-cp failed, see ${CILIUM_LOG}"; }
       cilium_link
@@ -307,6 +322,7 @@ cmd_start() {
   instance_exists || die "No k16s VM found — run 'k16s-local up' first"
   log_step "Resuming k16s VM"
   vm_running "${INSTANCE}" || limactl start "${INSTANCE}"
+  wait_cluster
   if vm_exists "${CILIUM_INSTANCE}"; then
     vm_running "${CILIUM_INSTANCE}" || limactl start "${CILIUM_INSTANCE}"
     cilium_link
