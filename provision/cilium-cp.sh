@@ -144,5 +144,8 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && touch /root/.ssh/authorized_keys 
 log_ok "root and candidate: kubectl, alias k, completion, yq"
 
 echo ""
+# On a resume the VM has just booted and the API server is not up yet.
+wait_for "cilium-cp API server" 300 "kubectl get --raw=/readyz"
+kubectl wait --for=condition=Ready node --all --timeout=180s >/dev/null
 kubectl get nodes -o wide
 log_ok "cilium-cp ready"
