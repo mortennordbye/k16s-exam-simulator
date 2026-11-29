@@ -36,6 +36,8 @@ fi
 mkdir -p /var/lib/k16s/exams
 
 if [[ -d "${REPO_ROOT}/exams" ]]; then
+  # Start clean, so tasks removed from the repo do not stay in a mock.
+  rm -rf /var/lib/k16s/exams/*
   cp -r "${REPO_ROOT}/exams/"* /var/lib/k16s/exams/
   find /var/lib/k16s/exams -name "*.sh" -exec chmod +x {} \;
   log_ok "Exam data synced to /var/lib/k16s/exams"
