@@ -112,15 +112,23 @@ check_resources() {
 # ── Instance helpers ─────────────────────────────────────────────────────
 
 instance_exists() {
-  limactl list --format '{{.Name}}' 2>/dev/null | grep -qx "${INSTANCE}"
+  vm_exists "${INSTANCE}"
 }
 
 instance_status() {
   limactl list "${INSTANCE}" --format '{{.Status}}' 2>/dev/null || echo "Missing"
 }
 
+# A VM exists when its Lima directory holds a lima.yaml. Fall back to the
+# names from 'limactl list', but never trust that pipe's exit status: under
+# pipefail, 'grep -q' quitting early (SIGPIPE) or a passing non-zero exit
+# from limactl made an existing VM look missing, and 'up' then tried to
+# create it again ("instance already exists").
 vm_exists() {
-  limactl list --format '{{.Name}}' 2>/dev/null | grep -qx "${1}"
+  [[ -f "${LIMA_HOME}/${1}/lima.yaml" ]] && return 0
+  local names
+  names="$(limactl list --format '{{.Name}}' 2>/dev/null || true)"
+  grep -qxF "${1}" <<<"${names}"
 }
 
 vm_running() {
