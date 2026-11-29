@@ -16,6 +16,9 @@
   let setting_up = $state(false);
   let checkResult = $state(null);
   let timeLeft   = $state(0);
+  // CKS hub: "No limit" = 30 days. The mock ends only with End exam; work in parts.
+  const NO_LIMIT = 30 * 24 * 3600;
+  let noLimit = $derived((session?.duration_secs ?? 0) >= NO_LIMIT);
   let error      = $state('');
 
   let timerInterval = null;
@@ -148,6 +151,7 @@
   }
 
   let timeClass = $derived(
+    noLimit ? 'text-slate-400' :
     timeLeft < 300 ? 'text-red-400 animate-pulse' :
     timeLeft < 600 ? 'text-amber-400' :
     'text-slate-200'
@@ -214,7 +218,7 @@
       if (!session) return;
       const elapsed = Math.floor((Date.now() - new Date(session.started_at).getTime()) / 1000);
       timeLeft = Math.max(0, session.duration_secs - elapsed);
-      if (timeLeft === 0) endExam();
+      if (timeLeft === 0 && !noLimit) endExam();
     }, 1000);
   }
 
@@ -235,6 +239,8 @@
           view = 'results';
         } else {
           view = 'exam';
+          const savedIdx = Number(localStorage.getItem('k16s-idx-' + session.id));
+          if (savedIdx > 0 && savedIdx < questions.length) currentIdx = savedIdx;
           startTimer();
           if (session.exam_mode) pollActive();
         }
@@ -319,6 +325,7 @@
 
   function selectQuestion(idx) {
     currentIdx = idx;
+    if (session) localStorage.setItem('k16s-idx-' + session.id, String(idx));
     checkResult = null;
   }
 
@@ -406,7 +413,7 @@
       <div>
         <div class="block text-xs text-slate-400 uppercase tracking-wider mb-1.5">Duration</div>
         <div class="flex gap-2">
-          {#each [{label:'2h', val:7200},{label:'1h', val:3600},{label:'30m', val:1800}] as opt}
+          {#each [{label:'2h', val:7200},{label:'1h', val:3600},{label:'30m', val:1800},{label:'No limit', val:NO_LIMIT}] as opt}
             <button
               onclick={() => duration = opt.val}
               class="flex-1 py-2 rounded text-sm font-medium transition-colors {duration === opt.val
@@ -469,7 +476,7 @@
       </div>
 
       <!-- Timer -->
-      <span class="font-mono text-sm shrink-0 {timeClass}" title="Time remaining">{fmt(timeLeft)}</span>
+      <span class="font-mono text-sm shrink-0 {timeClass}" title={noLimit ? 'No time limit: stop any time, End exam when done' : 'Time remaining'}>{noLimit ? '--:--' : fmt(timeLeft)}</span>
 
       <button
         onclick={endExam}

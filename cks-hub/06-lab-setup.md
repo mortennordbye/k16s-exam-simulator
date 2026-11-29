@@ -49,7 +49,7 @@ Every task shows its host: "Solve this task on: ssh controlplane" or "ssh cilium
 
 | Task host | Tasks |
 |---|---|
-| `ssh cilium-cp` | CiliumNetworkPolicy (b18, Mock 3), Cilium WireGuard encryption (b19, Mock 1), kubeadm upgrade (b17, Mock 2) |
+| `ssh cilium-cp` | CiliumNetworkPolicy (b18), Cilium WireGuard encryption (b19, Mock 1), kubeadm upgrade (b17, Mock 2) |
 | `ssh controlplane` | All other tasks. AppArmor, seccomp, Falco and gVisor pods run on node `controlplane` (VM kernel), never on an LXC worker. |
 
 Setup and check scripts run as root on the controlplane and reach the second cluster with `ssh cilium-cp ...` (keys and `/etc/hosts` set by `k16s-local`).
