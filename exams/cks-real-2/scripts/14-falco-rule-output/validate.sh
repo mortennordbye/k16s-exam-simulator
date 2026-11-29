@@ -8,6 +8,7 @@ if ! systemctl is-active -q falco; then
 fi
 
 BEFORE=$(wc -l < "$LOG" 2>/dev/null || echo 0)
+T0=$(date "+%Y-%m-%d %H:%M:%S")
 for i in 1 2 3; do
   kubectl -n falco-lab exec probe -- cat /etc/shadow >/dev/null 2>&1
   sleep 2
@@ -31,6 +32,17 @@ fi
 
 if ! grep -q 'SENSITIVE-READ' /etc/falco/falco_rules.local.yaml /etc/falco/rules.d/* 2>/dev/null || grep -q 'SENSITIVE-READ' /etc/falco/falco_rules.yaml 2>/dev/null; then
   echo "FAIL: the rule change must be in /etc/falco/falco_rules.local.yaml, not in falco_rules.yaml"
+  exit 1
+fi
+
+if ! journalctl -u falco --since "$T0" --no-pager 2>/dev/null | grep -q 'SENSITIVE-READ file=/etc/shadow'; then
+  echo "FAIL: the alert does not reach the journal (journalctl -u falco) any more: the file output must be added, not replace the other outputs"
+  exit 1
+fi
+
+ORIG=/var/lib/k16s/tasks/falco-etc.orig/falco_rules.yaml
+if [[ -f "$ORIG" ]] && ! cmp -s "$ORIG" /etc/falco/falco_rules.yaml; then
+  echo "FAIL: /etc/falco/falco_rules.yaml was changed: put the rule change only in /etc/falco/falco_rules.local.yaml"
   exit 1
 fi
 

@@ -1,7 +1,7 @@
 id: 06-netpol-collector
 title: Lock Down Log Collector Ingress and Egress
 weight: 5
-context: ""
+context: ssh controlplane
 description: |
   Namespace `netpol-logs` contains pods with labels `app=collector` and `role=shipper`.
   Namespace `logging` exists but is not yet labelled.
@@ -14,3 +14,52 @@ description: |
      - Allows **egress** to pods in namespaces labelled `purpose=logging` on **TCP port 5044** and **TCP port 9200**
      - `policyTypes`: both `Ingress` and `Egress`
 hint: "The egress rule needs two port entries (5044 and 9200) in a single `egress` rule with a `namespaceSelector` matching `purpose=logging`. Setting `policyTypes: [Ingress, Egress]` enforces both directions."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Label the namespace:
+  ```bash
+  kubectl label namespace logging purpose=logging
+  ```
+
+  Write the policy to a file:
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: collector-lockdown
+    namespace: netpol-logs
+  spec:
+    podSelector:
+      matchLabels:
+        app: collector
+    policyTypes:
+    - Ingress
+    - Egress
+    ingress:
+    - from:
+      - podSelector:
+          matchLabels:
+            role: shipper
+      ports:
+      - protocol: TCP
+        port: 5000
+    egress:
+    - to:
+      - namespaceSelector:
+          matchLabels:
+            purpose: logging
+      ports:
+      - protocol: TCP
+        port: 5044
+      - protocol: TCP
+        port: 9200
+  ```
+  ```bash
+  vi collector-lockdown.yaml
+  kubectl apply -f collector-lockdown.yaml
+  kubectl -n netpol-logs describe networkpolicy collector-lockdown
+  ```
+
+  Why: the egress rule needs both ports, 5044 and 9200. One rule with both ports and two rules with one port each give the same result.
+  Why: list both `Ingress` and `Egress` in `policyTypes`. Without `Egress` the egress rule has no effect.

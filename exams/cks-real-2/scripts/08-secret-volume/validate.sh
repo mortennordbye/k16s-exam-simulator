@@ -28,6 +28,21 @@ assert m and m[0].get('readOnly') is True"; then
   exit 1
 fi
 
+if ! py "
+c=p['spec']['containers'][0]
+assert (c.get('command') or [])+(c.get('args') or [])==['sh','-c','sleep infinity']"; then
+  echo "FAIL: pod app must keep its command sh -c 'sleep infinity'"
+  exit 1
+fi
+
+if ! py "
+assert p['spec']['containers']
+for x in p['spec']['containers']+p['spec'].get('initContainers',[]):
+    assert not any('0rd3rsPa55' in (e.get('value') or '') for e in x.get('env',[]))"; then
+  echo "FAIL: pod app still gets the db-secret password through an environment variable (as a plain value)"
+  exit 1
+fi
+
 if [[ "$(kubectl -n orders exec app -- cat /etc/db-secret/password 2>/dev/null)" != "0rd3rsPa55" ]]; then
   echo "FAIL: /etc/db-secret/password in pod app does not hold the db-secret password"
   exit 1

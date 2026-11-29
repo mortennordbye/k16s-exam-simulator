@@ -1,7 +1,7 @@
 id: 02-netpol-db-egress
 title: Restrict Backend Egress to Database and DNS
 weight: 5
-context: ""
+context: ssh controlplane
 description: |
   Namespace `netpol-db-egress` contains pods with label `app=backend`.
   Namespace `data-store` exists (unlabelled) and contains pods with label `app=db`.
@@ -20,3 +20,75 @@ description: |
      - Applies to **all pods**
      - Allows egress to namespace `kube-system` on **UDP port 53** and **TCP port 53**
 hint: "Label the data-store namespace first. The deny-egress-all policy needs an empty `egress: []` list and `policyTypes: [Egress]`. For DNS, use `namespaceSelector` matching the kube-system namespace label `kubernetes.io/metadata.name: kube-system`."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Label the namespace:
+  ```bash
+  kubectl label namespace data-store tier=database
+  ```
+
+  Write the three policies to one file:
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: deny-egress-all
+    namespace: netpol-db-egress
+  spec:
+    podSelector: {}
+    policyTypes:
+    - Egress
+  ---
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: backend-egress-db
+    namespace: netpol-db-egress
+  spec:
+    podSelector:
+      matchLabels:
+        app: backend
+    policyTypes:
+    - Egress
+    egress:
+    - to:
+      - namespaceSelector:
+          matchLabels:
+            tier: database
+        podSelector:
+          matchLabels:
+            app: db
+      ports:
+      - protocol: TCP
+        port: 5432
+  ---
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: allow-dns
+    namespace: netpol-db-egress
+  spec:
+    podSelector: {}
+    policyTypes:
+    - Egress
+    egress:
+    - to:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: kube-system
+      ports:
+      - protocol: UDP
+        port: 53
+      - protocol: TCP
+        port: 53
+  ```
+  ```bash
+  vi db-egress.yaml
+  kubectl apply -f db-egress.yaml
+  kubectl -n netpol-db-egress get networkpolicy
+  ```
+
+  No `egress:` key in `deny-egress-all` is the same as `egress: []`: no egress is allowed.
+
+  Why: in `backend-egress-db`, `namespaceSelector` and `podSelector` are in the same `- to:` item (no dash before `podSelector`). That means "app=db pods in tier=database namespaces". Two items would mean "or".

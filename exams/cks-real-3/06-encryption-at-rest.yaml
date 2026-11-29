@@ -10,3 +10,72 @@ description: |
   2. Configure the kube-apiserver on `controlplane` to use this file.
   3. Make sure that all existing secrets in namespace `team-green` are stored encrypted in etcd.
 hint: "Use the `identity` provider as the last provider. A secret is only encrypted when it is written again."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  ```
+
+  Make a random 32-byte key:
+  ```bash
+  head -c 32 /dev/urandom | base64
+  ```
+
+  Write `/etc/kubernetes/enc/encryption.yaml`. Put the key from the command above in `secret:`. `identity` is last, so old plain text data stays readable:
+  ```yaml
+  apiVersion: apiserver.config.k8s.io/v1
+  kind: EncryptionConfiguration
+  resources:
+  - resources:
+    - secrets
+    providers:
+    - aescbc:
+        keys:
+        - name: key1
+          secret: <BASE64-KEY>
+    - identity: {}
+  ```
+  ```bash
+  mkdir -p /etc/kubernetes/enc
+  vi /etc/kubernetes/enc/encryption.yaml
+  ```
+
+  Back up the kube-apiserver manifest, then edit it:
+  ```bash
+  cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/kube-apiserver.yaml.bak
+  vi /etc/kubernetes/manifests/kube-apiserver.yaml
+  ```
+
+  Add the flag to the `command:` list:
+  ```yaml
+      - --encryption-provider-config=/etc/kubernetes/enc/encryption.yaml
+  ```
+
+  Add the mount under `volumeMounts:`:
+  ```yaml
+      - mountPath: /etc/kubernetes/enc
+        name: enc
+        readOnly: true
+  ```
+
+  Add the volume under `volumes:`:
+  ```yaml
+    - hostPath:
+        path: /etc/kubernetes/enc
+        type: DirectoryOrCreate
+      name: enc
+  ```
+
+  Wait for the API server, then write the existing secrets again so they get encrypted:
+  ```bash
+  watch crictl ps
+  kubectl get pod -n kube-system
+  kubectl -n team-green get secrets -o json | kubectl replace -f -
+  ```
+
+  Check one secret in etcd. The value must start with `k8s:enc:aescbc:v1:key1`:
+  ```bash
+  ETCDCTL_API=3 etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/apiserver-etcd-client.crt --key=/etc/kubernetes/pki/apiserver-etcd-client.key get /registry/secrets/team-green/db-creds | hexdump -C | head
+  ```
+
+  Why: the first provider encrypts new data. If `identity` is first, nothing is encrypted. Old secrets stay plain text until you write them again with `replace`.

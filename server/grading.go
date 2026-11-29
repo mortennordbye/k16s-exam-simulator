@@ -48,6 +48,92 @@ exit() {
   builtin exit 0
 }
 trap 'echo "__K16S__ failed=$__K16S_FAILS"; builtin exit $(( __K16S_FAILS > 0 ? 1 : 0 ))' EXIT
+` + savedMatchesHelper
+
+// savedMatchesHelper is a shared check for "save the applied manifest to
+// FILE" tasks. Usage in a validate.sh:
+//   if ! k16s_saved_matches FILE KIND NAME [NAMESPACE]; then echo "FAIL: ..."; exit 1; fi
+// It reads the object KIND/NAME from FILE (multi-document files are fine),
+// lets the API server fill in defaults (create --dry-run=server under a
+// temporary name), and checks that the result and the live object have
+// the same fields and values outside metadata and status, in both
+// directions. Lists must match item by item. Fields that only the cluster
+// sets (status, a scheduled nodeName, the token volume) do not count, so a
+// hand-written file and a "kubectl get -o yaml" export both pass.
+const savedMatchesHelper = `k16s_saved_matches() {
+  local file="$1" kind="$2" name="$3" ns="${4:-}"
+  [ -f "$file" ] || { echo "saved file $file not found" >&2; return 1; }
+  local nsflag=(); [ -n "$ns" ] && nsflag=(-n "$ns")
+  local live norm
+  live=$(kubectl get "$kind" "$name" "${nsflag[@]}" -o json 2>/dev/null) || { echo "live $kind/$name not found" >&2; return 1; }
+  norm=$(python3 - "$file" "$kind" "$name" "$ns" <<'K16SPY' | kubectl create --dry-run=server -o json -f - 2>&1
+import sys, json, yaml
+f, kind, name, ns = sys.argv[1:5]
+k = kind.lower().split('.')[0]
+for d in yaml.safe_load_all(open(f)):
+    if not isinstance(d, dict):
+        continue
+    items = d.get('items') if d.get('kind', '').endswith('List') else [d]
+    for o in items or []:
+        dk = str(o.get('kind', '')).lower()
+        if o.get('metadata', {}).get('name') == name and (dk == k or dk + 's' == k or k.startswith(dk)):
+            md = o['metadata']
+            keep = {kk: md[kk] for kk in ('labels', 'annotations') if kk in md}
+            keep['name'] = name + '-k16scheck'
+            if ns or md.get('namespace'):
+                keep['namespace'] = ns or md['namespace']
+            o['metadata'] = keep
+            o.pop('status', None)
+            print(json.dumps(o))
+            sys.exit(0)
+print('object ' + kind + '/' + name + ' not in file', file=sys.stderr)
+sys.exit(1)
+K16SPY
+) || { echo "cannot read $kind/$name from $file: $norm" >&2; return 1; }
+  python3 -c '
+import sys, json
+a = json.loads(sys.argv[1]); b = json.loads(sys.argv[2])
+def strip_token(o):
+    # ServiceAccount admission adds a projected token volume with a random
+    # name (kube-api-access-xxxxx), different on each create. Drop it.
+    if isinstance(o, dict):
+        for k in ("volumes", "volumeMounts"):
+            if isinstance(o.get(k), list):
+                o[k] = [v for v in o[k] if not str(v.get("name", "")).startswith("kube-api-access-")]
+        for v in o.values(): strip_token(v)
+    elif isinstance(o, list):
+        for v in o: strip_token(v)
+strip_token(a); strip_token(b)
+def sub(x, y, path):
+    if isinstance(x, dict):
+        if not isinstance(y, dict): return path
+        for k, v in x.items():
+            if k in ("metadata", "status") and path == "": continue
+            if k == "metadata" and isinstance(v, dict):
+                v = {kk: vv for kk, vv in v.items() if kk in ("labels",)}
+                yv = {kk: vv for kk, vv in (y.get(k) or {}).items() if kk in ("labels",)}
+                r = sub(v, yv, path + "." + k)
+            else:
+                if k not in y: return path + "." + k
+                r = sub(v, y[k], path + "." + k)
+            if r: return r
+        return None
+    if isinstance(x, list):
+        if not isinstance(y, list) or len(x) != len(y): return path
+        for i, (p, q) in enumerate(zip(x, y)):
+            r = sub(p, q, path + "[%d]" % i)
+            if r: return r
+        return None
+    return None if x == y else path
+# Fields that only the cluster sets: the scheduler sets nodeName.
+if isinstance(a.get("spec"), dict) and isinstance(b.get("spec"), dict) and "nodeName" not in a["spec"]:
+    b["spec"].pop("nodeName", None)
+# Both directions: a wrong value and a field missing from the file both count.
+r = sub(a, b, "") or sub(b, a, "")
+if r:
+    print("saved file differs from the live object at " + r, file=sys.stderr); sys.exit(1)
+' "$norm" "$live"
+}
 `
 
 // wrapValidate removes "set -e" (a failing command must not end grading)

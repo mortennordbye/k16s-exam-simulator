@@ -15,3 +15,53 @@ description: |
      - Allows egress to pods with label `role=metrics` on **TCP port 9100**
      - Denies all other egress (`policyTypes: [Egress]`)
 hint: "For deny-all-ingress: `podSelector: {}` selects all pods, and setting `policyTypes: [Ingress]` with no `ingress:` key enforces the deny. For worker-egress-internal: use two separate `egress` rules, each with a `podSelector` and a single port."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Write both policies to one file:
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: deny-all-ingress
+    namespace: netpol-internal
+  spec:
+    podSelector: {}
+    policyTypes:
+    - Ingress
+  ---
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: worker-egress-internal
+    namespace: netpol-internal
+  spec:
+    podSelector:
+      matchLabels:
+        role: worker
+    policyTypes:
+    - Egress
+    egress:
+    - to:
+      - podSelector:
+          matchLabels:
+            role: api
+      ports:
+      - protocol: TCP
+        port: 7000
+    - to:
+      - podSelector:
+          matchLabels:
+            role: metrics
+      ports:
+      - protocol: TCP
+        port: 9100
+  ```
+  ```bash
+  vi netpol.yaml
+  kubectl apply -f netpol.yaml
+  kubectl -n netpol-internal get networkpolicy
+  kubectl -n netpol-internal describe networkpolicy worker-egress-internal
+  ```
+
+  Why: no `ingress:` key at all means deny all ingress. Two separate egress rules keep api on 7000 only and metrics on 9100 only. One rule with both peers and both ports opens every combination.

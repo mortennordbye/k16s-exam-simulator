@@ -1,7 +1,7 @@
 id: 10-seccomp-mount
 title: Block Mount Syscalls via Seccomp on a Deployment
 weight: 6
-context: controlplane
+context: ssh controlplane
 description: |
   Deployment `mount-block` exists in namespace `seccomp-mount` without a seccomp profile.
 
@@ -17,3 +17,45 @@ description: |
 
   4. Copy the profile to `/opt/cks2-seccomp/block-mount.json`
 hint: "Use `kubectl patch deployment mount-block -n seccomp-mount --type=merge` with the seccompProfile JSON, or edit the deployment directly. The Deployment pods pin to `nodeName: controlplane` where the profile lives."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Write the profile:
+  ```json
+  {
+    "defaultAction": "SCMP_ACT_ALLOW",
+    "syscalls": [
+      {
+        "names": ["mount", "umount2"],
+        "action": "SCMP_ACT_ERRNO"
+      }
+    ]
+  }
+  ```
+  ```bash
+  vi /var/lib/kubelet/seccomp/profiles/block-mount.json
+  cp /var/lib/kubelet/seccomp/profiles/block-mount.json /opt/cks2-seccomp/block-mount.json
+  ```
+
+  Edit the Deployment:
+  ```bash
+  kubectl -n seccomp-mount edit deployment mount-block
+  ```
+  Add `securityContext` under `spec.template.spec` (next to `nodeName`):
+  ```yaml
+      spec:
+        nodeName: controlplane
+        securityContext:
+          seccompProfile:
+            type: Localhost
+            localhostProfile: profiles/block-mount.json
+        containers:
+        - name: app
+          image: nginx:alpine
+  ```
+  ```bash
+  kubectl -n seccomp-mount rollout status deployment mount-block
+  kubectl -n seccomp-mount get pods
+  ```
+
+  Why: the profile goes in the pod template (`spec.template.spec.securityContext`), not in the Deployment `spec`. The file must be on the node where the pod runs, here `controlplane`.

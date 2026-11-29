@@ -1,7 +1,7 @@
 id: 14-pki-csr-san
 title: Create a CSR with Subject Alternative Names
 weight: 5
-context: controlplane
+context: ssh controlplane
 description: |
   A private key and a CSR config file have been prepared:
   - Key: `/opt/cks2-pki/svc.key`
@@ -20,3 +20,19 @@ description: |
   openssl req -in /opt/cks2-pki/svc.csr -noout -text | grep -A1 "Subject Alternative"
   ```
 hint: "The `-config` flag makes openssl read the `[v3_req]` extension block which contains the SANs. Without it, the CSR is created without extensions. Check the config file contents with `cat /opt/cks2-pki/svc-csr.conf`."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Look at the config first:
+  ```bash
+  cat /opt/cks2-pki/svc-csr.conf
+  ```
+
+  Create the CSR with the config file:
+  ```bash
+  openssl req -new -key /opt/cks2-pki/svc.key -out /opt/cks2-pki/svc.csr -config /opt/cks2-pki/svc-csr.conf
+  openssl req -in /opt/cks2-pki/svc.csr -noout -text | grep -A1 "Subject Alternative"
+  ```
+  The output shows `DNS:svc.internal, DNS:svc.cluster.local, IP Address:10.96.0.1`.
+
+  Why: the SANs come from `req_extensions = v3_req` in the config. Without `-config`, the CSR has no SANs.

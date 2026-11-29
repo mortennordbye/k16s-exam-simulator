@@ -18,6 +18,16 @@ then
   exit 1
 fi
 
+if ! python3 - "$F" <<'PY' 2>/dev/null
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert any(p.get("name") == "nginx" and str(p.get("versionInfo", "")).startswith("1.27") for p in d.get("packages", []))
+PY
+then
+  echo "FAIL: the SBOM is not of image nginx:1.27-alpine (no package nginx with version 1.27)"
+  exit 1
+fi
+
 if kubectl -n sbom get deployment beta >/dev/null 2>&1; then
   echo "FAIL: deployment beta (its image contains busybox 1.36.1-r15) still exists"
   exit 1

@@ -1,7 +1,7 @@
 id: 18-pki-subject-issuer
 title: Extract Subject and Issuer from a Certificate
 weight: 3
-context: controlplane
+context: ssh controlplane
 description: |
   A certificate exists at `/opt/cks3-pki/etcd.crt`.
 
@@ -14,3 +14,15 @@ hint: |
   openssl x509 -in /opt/cks3-pki/etcd.crt -noout -subject -issuer \
     > /opt/cks3-pki/etcd-subject-issuer.txt
   ```
+solution: |
+  `ssh controlplane`, then become root.
+
+  ```bash
+  sudo -i
+  openssl x509 -in /opt/cks3-pki/etcd.crt -noout -subject -issuer > /opt/cks3-pki/etcd-subject-issuer.txt
+  cat /opt/cks3-pki/etcd-subject-issuer.txt
+  ```
+
+  The file has two lines: `subject=CN = etcd-server, O = system:masters` and `issuer=CN = etcd-ca, O = system:masters`.
+
+  Why: Subject is who the certificate is for. Issuer is the CA that signed it. Both come from the same `openssl x509` command.

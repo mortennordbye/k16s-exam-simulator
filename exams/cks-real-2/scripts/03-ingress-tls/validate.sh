@@ -16,6 +16,13 @@ if [[ -z "$WANT" || "$WANT" != "$GOT" ]]; then
   exit 1
 fi
 
+WANTKEY=$(openssl pkey -in /opt/cks-ingress/shop.key -pubout -outform der 2>/dev/null | sha256sum)
+GOTKEY=$(kubectl -n shop get secret shop-tls -o jsonpath='{.data.tls\.key}' 2>/dev/null | base64 -d 2>/dev/null | openssl pkey -pubout -outform der 2>/dev/null | sha256sum)
+if [[ ! -f /opt/cks-ingress/shop.key || "$WANTKEY" != "$GOTKEY" ]]; then
+  echo "FAIL: secret shop-tls does not hold the key /opt/cks-ingress/shop.key"
+  exit 1
+fi
+
 if ! py "
 r=[x for x in i['spec']['rules'] if x.get('host')=='shop.k16s.local'][0]
 p=[x for x in r['http']['paths'] if x['path']=='/'][0]

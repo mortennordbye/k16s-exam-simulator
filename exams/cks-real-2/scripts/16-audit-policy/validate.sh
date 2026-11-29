@@ -27,6 +27,15 @@ if [[ "$READY" == "yes" ]]; then
   kubectl -n default run "p-$TAG" --image=nginx:1.27-alpine --dry-run=server -o name >/dev/null 2>&1
   kubectl -n prod-secure create deployment "d-$TAG" --image=nginx:1.27-alpine --dry-run=server -o name >/dev/null 2>&1
   kubectl -n prod-secure create configmap "c-$TAG" --from-literal=k=v --dry-run=server -o name >/dev/null 2>&1
+  kubectl -n kube-public run "p2-$TAG" --image=nginx:1.27-alpine --dry-run=server -o name >/dev/null 2>&1
+  kubectl -n default get pods -o name >/dev/null 2>&1
+  kubectl -n default create secret generic "s2-$TAG" --from-literal=k=v --dry-run=server -o name >/dev/null 2>&1
+  kubectl -n default create deployment "d2-$TAG" --image=nginx:1.27-alpine --dry-run=server -o name >/dev/null 2>&1
+  PODX=$(kubectl -n kube-system get pods -l k8s-app=kube-dns -o name 2>/dev/null | head -1)
+  if [[ -n "$PODX" ]]; then
+    kubectl -n kube-system label "$PODX" "k16s-probe=$TAG" --dry-run=server >/dev/null 2>&1
+    kubectl -n kube-system delete "$PODX" --dry-run=server >/dev/null 2>&1
+  fi
   sleep 3
 fi
 EVENTS=$(python3 - "$LOG" "$START" <<'PY' 2>/dev/null
@@ -72,6 +81,26 @@ fi
 
 if ! ev "assert d and not d.get('prod-secure/configmaps') and not any(x[1]=='RequestReceived' for v in d.values() for x in v)"; then
   echo "FAIL: other requests (a configmap create) must not be logged, and no event may be in stage RequestReceived"
+  exit 1
+fi
+
+if ! ev "e=d.get('kube-public/pods',[]); assert e and all(x[0]=='RequestResponse' for x in e)"; then
+  echo "FAIL: a pod create request in namespace kube-public was not logged at level RequestResponse (the pods rule must cover every namespace)"
+  exit 1
+fi
+
+if ! ev "e=d.get('kube-system/pods',[]); assert {'patch','delete'} <= {x[2] for x in e if x[0]=='RequestResponse'}"; then
+  echo "FAIL: pod patch and delete requests were not logged at level RequestResponse"
+  exit 1
+fi
+
+if ! ev "assert d and not any(x[2] in ('get','list','watch') for k, v in d.items() if k.endswith('/pods') for x in v)"; then
+  echo "FAIL: pod get and list requests are logged: only create, update, patch and delete on pods may be logged"
+  exit 1
+fi
+
+if ! ev "assert d and not d.get('default/secrets') and not d.get('default/deployments')"; then
+  echo "FAIL: secrets and deployments outside namespace prod-secure are logged: those rules must only match namespace prod-secure"
   exit 1
 fi
 

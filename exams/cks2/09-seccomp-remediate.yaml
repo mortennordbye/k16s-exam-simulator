@@ -1,7 +1,7 @@
 id: 09-seccomp-remediate
 title: Audit and Remediate Pods Without Seccomp
 weight: 7
-context: controlplane
+context: ssh controlplane
 description: |
   Pod `no-seccomp` exists in namespace `seccomp-audit` without a seccomp profile.
 
@@ -28,3 +28,45 @@ hint: |
           print(f'{ns}/{name}')
   "
   ```
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Do the audit first, while the old pod still exists. Print each pod with its pod-level seccomp type:
+  ```bash
+  kubectl get pods -A -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name,SECCOMP:.spec.securityContext.seccompProfile.type
+  ```
+  Keep the rows where SECCOMP is `<none>` or `Unconfined`, and write them as `namespace/podname`:
+  ```bash
+  kubectl get pods -A --no-headers -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name,SECCOMP:.spec.securityContext.seccompProfile.type | awk '$3=="<none>" || $3=="Unconfined" {print $1"/"$2}' > /opt/cks2-seccomp/pods-without-seccomp.txt
+  cat /opt/cks2-seccomp/pods-without-seccomp.txt
+  ```
+  The list must include `seccomp-audit/no-seccomp`.
+
+  You cannot change seccomp on a running pod. Delete it:
+  ```bash
+  kubectl -n seccomp-audit delete pod no-seccomp
+  ```
+
+  Write the new Pod manifest to the file the task names:
+  ```yaml
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: no-seccomp
+    namespace: seccomp-audit
+  spec:
+    nodeName: controlplane
+    securityContext:
+      seccompProfile:
+        type: RuntimeDefault
+    containers:
+    - name: app
+      image: nginx:alpine
+  ```
+  ```bash
+  vi /opt/cks2-seccomp/no-seccomp.yaml
+  kubectl apply -f /opt/cks2-seccomp/no-seccomp.yaml
+  kubectl -n seccomp-audit get pod no-seccomp
+  ```
+
+  Why: do the audit before the fix, or `no-seccomp` is not in the list. The grader wants the pod Running with `RuntimeDefault`, and a full list in the audit file.

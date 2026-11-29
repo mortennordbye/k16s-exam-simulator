@@ -1,7 +1,7 @@
 id: 17-pki-cert-key-match
 title: Determine Whether a Certificate and Key Match
 weight: 3
-context: controlplane
+context: ssh controlplane
 description: |
   Files `/opt/cks3-pki/check.crt` and `/opt/cks3-pki/check.key` exist on the node.
   One of them may have been replaced — they may or may not form a matching pair.
@@ -25,3 +25,22 @@ hint: |
     echo "mismatch" > /opt/cks3-pki/match-result.txt
   fi
   ```
+solution: |
+  `ssh controlplane`, then become root and compare the two hashes.
+
+  ```bash
+  sudo -i
+  cd /opt/cks3-pki
+  openssl x509 -in check.crt -noout -modulus | md5sum
+  openssl rsa -in check.key -noout -modulus | md5sum
+  ```
+
+  In this lab the two hashes are different. Write the result:
+  ```bash
+  echo mismatch > /opt/cks3-pki/match-result.txt
+  cat /opt/cks3-pki/match-result.txt
+  ```
+
+  If the hashes are equal, write `match` instead.
+
+  Why: a certificate holds only the public key. It matches a private key only when both have the same modulus.

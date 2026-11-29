@@ -1,7 +1,7 @@
 id: 09-seccomp-mkdir
 title: Create a Custom Seccomp Profile to Block mkdir
 weight: 6
-context: controlplane
+context: ssh controlplane
 description: |
   Create a custom seccomp profile that blocks the `mkdir` and `mkdirat` syscalls.
 
@@ -17,3 +17,52 @@ description: |
 
   3. Copy the profile to `/opt/cks-seccomp/block-mkdir.json`.
 hint: "The profile JSON must have `{\"defaultAction\": \"SCMP_ACT_ALLOW\", \"syscalls\": [{\"names\": [\"mkdir\", \"mkdirat\"], \"action\": \"SCMP_ACT_ERRNO\"}]}`. Reference it in the pod as `seccompProfile.type: Localhost` with `localhostProfile: profiles/block-mkdir.json`."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Write the profile:
+  ```json
+  {
+    "defaultAction": "SCMP_ACT_ALLOW",
+    "syscalls": [
+      {
+        "names": ["mkdir", "mkdirat"],
+        "action": "SCMP_ACT_ERRNO"
+      }
+    ]
+  }
+  ```
+  ```bash
+  mkdir -p /var/lib/kubelet/seccomp/profiles
+  vi /var/lib/kubelet/seccomp/profiles/block-mkdir.json
+  mkdir -p /opt/cks-seccomp
+  cp /var/lib/kubelet/seccomp/profiles/block-mkdir.json /opt/cks-seccomp/block-mkdir.json
+  ```
+
+  Create the pod:
+  ```yaml
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: seccomp-mkdir
+    namespace: default
+  spec:
+    nodeName: controlplane
+    securityContext:
+      seccompProfile:
+        type: Localhost
+        localhostProfile: profiles/block-mkdir.json
+    containers:
+    - name: seccomp-mkdir
+      image: busybox:latest
+      command: ["sleep", "3600"]
+  ```
+  ```bash
+  vi pod.yaml
+  kubectl apply -f pod.yaml
+  kubectl exec seccomp-mkdir -- mkdir /tmp/x
+  ```
+
+  The last command must fail with `Operation not permitted`.
+
+  Why: `localhostProfile` is relative to `/var/lib/kubelet/seccomp/`. Write `profiles/block-mkdir.json`, not the full path.

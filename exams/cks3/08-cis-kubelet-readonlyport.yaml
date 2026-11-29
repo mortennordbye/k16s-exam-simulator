@@ -1,7 +1,7 @@
 id: 08-cis-kubelet-readonlyport
 title: Disable Kubelet Read-Only Port (CIS 4.2.4)
 weight: 3
-context: controlplane
+context: ssh controlplane
 description: |
   CIS Benchmark 4.2.4 requires that the kubelet read-only port is disabled.
 
@@ -18,3 +18,42 @@ hint: |
   grep 'readOnlyPort' /var/lib/kubelet/config.yaml > /opt/cks3-cis/kubelet-readonlyport.txt
   grep 'protectKernelDefaults' /var/lib/kubelet/config.yaml > /opt/cks3-cis/kubelet-protect-kernel.txt
   ```
+solution: |
+  `ssh controlplane`, then become root and back up the kubelet config.
+
+  ```bash
+  sudo -i
+  cp /var/lib/kubelet/config.yaml /root/kubelet-config.yaml.bak
+  vi /var/lib/kubelet/config.yaml
+  ```
+
+  Set these two top-level keys (change `readOnlyPort: 10255`, add the second line):
+  ```yaml
+  protectKernelDefaults: true
+  readOnlyPort: 0
+  ```
+
+  Restart the kubelet and save the lines:
+  ```bash
+  systemctl restart kubelet
+  systemctl status kubelet
+  mkdir -p /opt/cks3-cis
+  grep 'readOnlyPort' /var/lib/kubelet/config.yaml > /opt/cks3-cis/kubelet-readonlyport.txt
+  grep 'protectKernelDefaults' /var/lib/kubelet/config.yaml > /opt/cks3-cis/kubelet-protect-kernel.txt
+  ```
+
+  If the kubelet does not start, read `journalctl -u kubelet | tail`. With `protectKernelDefaults: true` the kubelet stops when kernel settings differ from what it needs. Write these lines to `/etc/sysctl.d/90-kubelet.conf`, load them, then restart:
+  ```
+  vm.overcommit_memory=1
+  vm.panic_on_oom=0
+  kernel.panic=10
+  kernel.panic_on_oops=1
+  ```
+  ```bash
+  vi /etc/sysctl.d/90-kubelet.conf
+  sysctl --system
+  systemctl restart kubelet
+  kubectl get node controlplane
+  ```
+
+  Why: port 10255 serves pod and node data with no authentication. `0` turns it off.

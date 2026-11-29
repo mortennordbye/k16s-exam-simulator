@@ -15,3 +15,44 @@ description: |
 
   The pod must run and the profile must block writes to `/tmp` in the container.
 hint: "Load with `apparmor_parser -r -W <file>`. The name follows the word `profile` in the file (`aa-status` also lists it). Apply it with `securityContext.appArmorProfile` (type `Localhost`, `localhostProfile: <name>`)."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  ```
+
+  Load the profile and find its name. The name follows the word `profile` in the file:
+  ```bash
+  apparmor_parser -r -W /opt/cks2-apparmor/profile
+  grep '^profile' /opt/cks2-apparmor/profile
+  aa-status | grep k16s
+  ```
+  The name is `k16s-deny-tmp`.
+
+  Create the pod:
+  ```yaml
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: hosts-check
+    namespace: apparmor-hosts
+  spec:
+    nodeName: controlplane
+    containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sleep", "3600"]
+      securityContext:
+        appArmorProfile:
+          type: Localhost
+          localhostProfile: k16s-deny-tmp
+  ```
+  ```bash
+  vi hosts-check.yaml
+  kubectl apply -f hosts-check.yaml
+  kubectl -n apparmor-hosts get pod hosts-check
+  kubectl -n apparmor-hosts exec hosts-check -c app -- touch /tmp/test
+  ```
+  The `touch` must fail with "Permission denied".
+
+  Why: `localhostProfile` takes the profile name from inside the file, not the file name `profile`.

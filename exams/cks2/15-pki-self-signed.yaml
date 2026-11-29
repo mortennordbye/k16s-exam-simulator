@@ -1,7 +1,7 @@
 id: 15-pki-self-signed
 title: Create a Self-Signed Certificate
 weight: 4
-context: controlplane
+context: ssh controlplane
 description: |
   A private key exists at `/opt/cks2-pki/self.key`.
 
@@ -16,3 +16,12 @@ description: |
     -subj "/CN=self-signed"
   ```
 hint: "The `-x509` flag turns `openssl req` into a self-sign command — no separate CA needed. Verify with `openssl x509 -in /opt/cks2-pki/self.crt -noout -subject -dates`."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  ```bash
+  openssl req -new -x509 -key /opt/cks2-pki/self.key -out /opt/cks2-pki/self.crt -days 365 -subj "/CN=self-signed"
+  openssl x509 -in /opt/cks2-pki/self.crt -noout -subject -dates
+  ```
+
+  Why: `-x509` makes `openssl req` sign the certificate with the same key, so no CA is needed. Without `-days`, the default is 30 days and the grader fails.

@@ -35,6 +35,11 @@ if ! api_arg enable-admission-plugins | tr ',' '\n' | grep -qx NodeRestriction; 
   exit 1
 fi
 
+if ! api_arg enable-admission-plugins | tr ',' '\n' | grep -v -x -e NodeRestriction -e '' >/dev/null; then
+  echo "FAIL: --enable-admission-plugins lost the other plugins: add NodeRestriction to the list, do not replace it"
+  exit 1
+fi
+
 OUT=$(kubectl --kubeconfig /etc/kubernetes/kubelet.conf label node controlplane node-restriction.kubernetes.io/k16s-probe=x --overwrite --dry-run=server 2>&1)
 if [[ "$READY" != "yes" ]] || ! echo "$OUT" | grep -qi 'forbidden'; then
   echo "FAIL: the kubelet can still set node-restriction.kubernetes.io labels: NodeRestriction is not active"

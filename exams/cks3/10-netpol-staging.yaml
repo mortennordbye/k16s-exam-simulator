@@ -1,7 +1,7 @@
 id: 10-netpol-staging
 title: Staging Ingress Allowlist with Multi-Port and CIDR
 weight: 6
-context: ""
+context: ssh controlplane
 description: |
   Namespace `netpol-staging` contains pods with label `app=web`.
   Namespace `ops-team` exists but is not yet labelled.
@@ -20,3 +20,64 @@ description: |
 hint: |
   Use two separate `ingress` rules: one with `namespaceSelector` listing both ports, and one with `ipBlock` for the CIDR.
   For two ports in one rule, list them as separate entries under `ports:`.
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Label the namespace:
+  ```bash
+  kubectl label namespace ops-team team=ops
+  ```
+
+  Default deny for all pods in the namespace:
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: deny-ingress-all
+    namespace: netpol-staging
+  spec:
+    podSelector: {}
+    policyTypes:
+    - Ingress
+  ```
+
+  The allowlist, with two separate ingress rules:
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: staging-allowlist
+    namespace: netpol-staging
+  spec:
+    podSelector:
+      matchLabels:
+        app: web
+    policyTypes:
+    - Ingress
+    ingress:
+    - from:
+      - namespaceSelector:
+          matchLabels:
+            team: ops
+      ports:
+      - protocol: TCP
+        port: 8080
+      - protocol: TCP
+        port: 8443
+    - from:
+      - ipBlock:
+          cidr: 198.51.100.0/24
+      ports:
+      - protocol: TCP
+        port: 443
+  ```
+  ```bash
+  mkdir -p /opt/cks3-netpol
+  vi /opt/cks3-netpol/deny-ingress-all.yaml
+  kubectl apply -f /opt/cks3-netpol/deny-ingress-all.yaml
+  vi /opt/cks3-netpol/staging-allowlist.yaml
+  kubectl apply -f /opt/cks3-netpol/staging-allowlist.yaml
+  kubectl get networkpolicy -n netpol-staging
+  ```
+
+  Why: two `- from:` rules. One rule with both peers opens all three ports to both sources.

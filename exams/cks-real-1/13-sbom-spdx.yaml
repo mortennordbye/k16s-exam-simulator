@@ -9,3 +9,33 @@ description: |
   1. Generate an SBOM of image `nginx:1.27-alpine` in **SPDX JSON** format and save it to `/opt/cks-sbom/nginx.spdx.json`.
   2. Namespace `sbom` has three deployments: `alpha`, `beta` and `gamma`. One of their images contains the package `busybox` in version `1.36.1-r15`. Find it and delete that deployment. Do not change the other deployments.
 hint: "`bom generate --image <image> --format json --output <file>` or `trivy image --format spdx-json -o <file> <image>`. Search an SBOM for the package name and version."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Part 1. Make the SPDX JSON SBOM:
+  ```bash
+  bom generate --image nginx:1.27-alpine --format json --output /opt/cks-sbom/nginx.spdx.json
+  grep spdxVersion /opt/cks-sbom/nginx.spdx.json
+  ```
+  The file holds `"spdxVersion": "SPDX-2.3"` and lists packages such as `nginx` and `musl`.
+
+  Part 2. Find the image of each deployment:
+  ```bash
+  kubectl -n sbom get deploy -o wide
+  ```
+  Make an SBOM of each image and search for the version:
+  ```bash
+  trivy image -q --format spdx-json -o alpha.json alpine:3.18.6
+  trivy image -q --format spdx-json -o beta.json alpine:3.19.1
+  trivy image -q --format spdx-json -o gamma.json alpine:3.20.3
+  grep -l '1.36.1-r15' alpha.json beta.json gamma.json
+  grep -A3 '"name": "busybox"' beta.json
+  ```
+  Only `beta.json` (image `alpine:3.19.1`) holds busybox `1.36.1-r15`.
+
+  ```bash
+  kubectl -n sbom delete deployment beta
+  kubectl -n sbom get deploy
+  ```
+
+  Why: the SBOM lists each package with `versionInfo`, so a plain `grep` finds the version. Delete only the deployment with the match.

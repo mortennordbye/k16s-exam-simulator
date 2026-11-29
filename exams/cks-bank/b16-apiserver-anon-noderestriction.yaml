@@ -11,3 +11,61 @@ description: |
 
   Make sure the kube-apiserver is running and ready again when you are done.
 hint: "`apiVersion: apiserver.config.k8s.io/v1`, `kind: AuthenticationConfiguration`, field `anonymous` with `enabled` and `conditions` (a list of `path`). Do not combine it with the `--anonymous-auth` flag. The kube-apiserver container needs a hostPath volume for `/etc/kubernetes/authn`."
+solution: |
+  `ssh controlplane` and become root with `sudo -i`.
+
+  Write the authentication config:
+  ```yaml
+  apiVersion: apiserver.config.k8s.io/v1
+  kind: AuthenticationConfiguration
+  anonymous:
+    enabled: true
+    conditions:
+    - path: /livez
+    - path: /readyz
+    - path: /healthz
+  ```
+  ```bash
+  mkdir -p /etc/kubernetes/authn
+  vi /etc/kubernetes/authn/authn-config.yaml
+  ```
+
+  Back up the kube-apiserver manifest, then edit it:
+  ```bash
+  cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/kube-apiserver.yaml.bak
+  vi /etc/kubernetes/manifests/kube-apiserver.yaml
+  ```
+
+  Under `command:` remove any `--anonymous-auth` line, add `NodeRestriction` to the end of the existing plugin list, and add the new flag:
+  ```yaml
+      - --enable-admission-plugins=<existing plugins>,NodeRestriction
+      - --authentication-config=/etc/kubernetes/authn/authn-config.yaml
+  ```
+
+  Add under `volumeMounts:`:
+  ```yaml
+      - name: authn
+        mountPath: /etc/kubernetes/authn
+        readOnly: true
+  ```
+
+  Add under `volumes:`:
+  ```yaml
+    - name: authn
+      hostPath:
+        path: /etc/kubernetes/authn
+        type: DirectoryOrCreate
+  ```
+
+  Wait for the kube-apiserver and test as anonymous:
+  ```bash
+  watch crictl ps --name kube-apiserver
+  kubectl get pod -n kube-system
+  curl -k https://localhost:6443/version
+  curl -k https://localhost:6443/readyz
+  ```
+
+  `/version` must give `401 Unauthorized`. `/readyz` must give `ok`.
+
+  Why: `--anonymous-auth` and the `anonymous` section in `--authentication-config` cannot be used together. The apiserver does not start.
+  Why: if you block `/livez` and `/readyz`, the kubelet probes fail and the apiserver restarts again and again.

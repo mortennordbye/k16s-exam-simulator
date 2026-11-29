@@ -21,3 +21,58 @@ description: |
   - Remove the hard-coded password.
   - The container must run as the user `appuser`, not as root.
 hint: "`kubesec scan <file>` shows `critical`, `advise` and `passed` lists. A running pod spec cannot get most security changes: delete and create it again."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Part 1. See the findings first:
+  ```bash
+  kubesec scan /opt/cks-static/reporting.yaml
+  ```
+
+  Change `/opt/cks-static/reporting.yaml` to this. Remove `hostPID` and `privileged`, add the three passed checks:
+  ```yaml
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: reporting
+    namespace: static
+    labels:
+      app: reporting
+  spec:
+    containers:
+    - name: app
+      image: nginxinc/nginx-unprivileged:1.27-alpine
+      ports:
+      - containerPort: 8080
+      resources:
+        limits:
+          memory: 128Mi
+      securityContext:
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+  ```
+  ```bash
+  vi /opt/cks-static/reporting.yaml
+  kubesec scan /opt/cks-static/reporting.yaml
+  kubectl replace --force -f /opt/cks-static/reporting.yaml
+  kubectl -n static get pod reporting
+  ```
+  `critical` is empty and `passed` lists `RunAsNonRoot`, `CapDropAll` and `LimitsMemory`.
+
+  Part 2. Change `/opt/cks-static/Dockerfile` to this:
+  ```dockerfile
+  FROM ubuntu:24.04
+  RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
+      && rm -rf /var/lib/apt/lists/*
+  RUN useradd -u 10001 -m appuser
+  COPY app.sh /app/app.sh
+  USER appuser
+  CMD ["/app/app.sh"]
+  ```
+  ```bash
+  vi /opt/cks-static/Dockerfile
+  ```
+
+  Why: most security fields of a running pod cannot change, so use `kubectl replace --force` (delete and create). In the Dockerfile delete the whole `ENV DB_PASSWORD` line and change the last `USER` to `appuser`. Keep the `useradd` line.

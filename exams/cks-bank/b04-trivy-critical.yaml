@@ -10,3 +10,27 @@ description: |
 
   Delete every pod whose image has one or more vulnerabilities with severity `CRITICAL`. Do not delete the other pods.
 hint: "`trivy image --severity CRITICAL <image>` prints only critical findings. The vulnerability DB is already downloaded."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  List the pods and their images:
+  ```bash
+  kubectl -n scan get pods -o custom-columns=NAME:.metadata.name,IMAGE:.spec.containers[0].image
+  ```
+
+  Scan each image and look at the `CRITICAL` count in the summary:
+  ```bash
+  trivy image -q --severity CRITICAL nginx:1.14.0
+  trivy image -q --severity CRITICAL redis:5.0.0
+  trivy image -q --severity CRITICAL httpd:2.4.39
+  trivy image -q --severity CRITICAL registry.k8s.io/pause:3.10
+  trivy image -q --severity CRITICAL busybox:1.37
+  ```
+
+  In this lab `web`, `cache` and `proxy` have CRITICAL findings. `api` and `tools` have none. Delete only those three:
+  ```bash
+  kubectl -n scan delete pod web cache proxy
+  kubectl -n scan get pods
+  ```
+
+  Why: scan the image that the pod really runs (`.spec.containers[].image`), not a guess from the pod name.

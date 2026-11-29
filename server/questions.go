@@ -16,6 +16,8 @@ type Question struct {
 	Context     string `yaml:"context"      json:"context"`
 	Description string `yaml:"description"  json:"description"`
 	Hint        string `yaml:"hint"         json:"hint"`
+	// CKS hub: the correct answer as markdown, shown last in the guide (Practice mode only).
+	Solution string `yaml:"solution,omitempty" json:"solution,omitempty"`
 	// Empty means compatible with every install mode. "heavy" marks a
 	// question whose environment needs the full VM-based install (e.g.
 	// AppArmor, which needs kernel securityfs that Docker containers don't

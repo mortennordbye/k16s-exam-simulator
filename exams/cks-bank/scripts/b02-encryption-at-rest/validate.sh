@@ -32,6 +32,18 @@ then
   exit 1
 fi
 
+if ! python3 - "$CONF" <<'PY' >/dev/null 2>&1
+import sys, yaml
+d = yaml.safe_load(open(sys.argv[1]))
+r = [x for x in d["resources"] if "secrets" in x["resources"]][0]
+a = [x["aescbc"] for x in r["providers"] if "aescbc" in x]
+assert len(a) == 1 and len(a[0]["keys"]) == 1 and a[0]["keys"][0]["name"] == "key1"
+PY
+then
+  echo "FAIL: $CONF must use exactly one aescbc key, named key1"
+  exit 1
+fi
+
 PROBE="enc-probe-$RANDOM"
 if [[ "$READY" == "yes" ]]; then
   kubectl -n default create secret generic "$PROBE" --from-literal=k=v >/dev/null 2>&1

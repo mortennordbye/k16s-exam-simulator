@@ -23,6 +23,24 @@ if ! { can list pods -n ci && ! can create pods -n ci && ! can get secrets -n ci
   exit 1
 fi
 
+ROLE=$(kubectl -n ci get role deployer-role -o json 2>/dev/null)
+[[ -n "$ROLE" ]] || ROLE='{}'
+if ! python3 -c '
+import sys, json
+want = {(g, r, v) for g, r, vs in (("apps", "deployments", "get list watch create update patch"), ("", "pods", "get list")) for v in vs.split()}
+got = set()
+for rule in json.loads(sys.argv[1]).get("rules") or []:
+    for g in rule.get("apiGroups") or []:
+        for r in rule.get("resources") or []:
+            for v in rule.get("verbs") or []:
+                gg = "apps" if (g, r) == ("extensions", "deployments") else g
+                got.add((gg, r, v, "names") if rule.get("resourceNames") else (gg, r, v))
+assert got == want
+' "$ROLE" 2>/dev/null; then
+  echo "FAIL: Role deployer-role must allow only get, list, watch, create, update, patch on deployments and get, list on pods"
+  exit 1
+fi
+
 TPL=$(kubectl -n ci get deployment ci-runner -o jsonpath='{.spec.template.spec.automountServiceAccountToken}' 2>/dev/null)
 SAAM=$(kubectl -n ci get sa deployer -o jsonpath='{.automountServiceAccountToken}' 2>/dev/null)
 RUNNING=$(kubectl -n ci get pods -l app=ci-runner -o json 2>/dev/null | python3 -c '

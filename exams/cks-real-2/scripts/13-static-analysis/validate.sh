@@ -30,6 +30,23 @@ if ! good "$LIVE" || ! good "$FILE"; then
   exit 1
 fi
 
+if [[ "$(kubectl -n static get pod reporting -o jsonpath='{.spec.containers[*].name}' 2>/dev/null)" != "app" ]] ||
+   ! python3 - "$F" <<'K16SPY' 2>/dev/null
+import sys, yaml
+d = [x for x in yaml.safe_load_all(open(sys.argv[1])) if isinstance(x, dict) and x.get("kind") == "Pod"][0]
+c = d["spec"]["containers"]
+assert [x["name"] for x in c] == ["app"] and c[0]["image"] == "nginxinc/nginx-unprivileged:1.27-alpine"
+K16SPY
+then
+  echo "FAIL: the container must keep the name app and the image nginxinc/nginx-unprivileged:1.27-alpine in $F and in the running pod"
+  exit 1
+fi
+
+if ! k16s_saved_matches "$F" Pod reporting static; then
+  echo "FAIL: the running pod reporting does not use $F: apply the fixed manifest (kubectl replace --force -f $F)"
+  exit 1
+fi
+
 if ! grep -qE '^FROM[[:space:]]+(docker\.io/(library/)?)?ubuntu:24\.04([[:space:]]|$)' "$D" 2>/dev/null; then
   echo "FAIL: $D must use the base image ubuntu:24.04"
   exit 1

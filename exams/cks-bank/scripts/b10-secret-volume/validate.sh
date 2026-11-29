@@ -9,6 +9,11 @@ if ! py "assert p['status']['phase']=='Running' and p['spec']['containers'][0]['
   exit 1
 fi
 
+if ! py "c=p['spec']['containers'][0]; assert (c.get('command') or [])+(c.get('args') or [])==['sh','-c','sleep infinity']"; then
+  echo "FAIL: pod app must keep its command sh -c 'sleep infinity'"
+  exit 1
+fi
+
 if ! py "
 c=p['spec']['containers']
 assert c

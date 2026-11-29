@@ -12,3 +12,45 @@ description: |
      - host `shop.k16s.local`, path `/` (type `Prefix`) to service `shop-svc` on port `80`
      - TLS for host `shop.k16s.local` with secret `shop-tls`
 hint: "`kubectl create secret tls` and `kubectl create ingress --rule=host/path=service:port,tls=secret`."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Create the TLS secret:
+  ```bash
+  kubectl -n shop create secret tls shop-tls --cert=/opt/cks-ingress/shop.crt --key=/opt/cks-ingress/shop.key
+  ```
+
+  Create the Ingress:
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: Ingress
+  metadata:
+    name: shop-ingress
+    namespace: shop
+  spec:
+    ingressClassName: nginx
+    tls:
+    - hosts:
+      - shop.k16s.local
+      secretName: shop-tls
+    rules:
+    - host: shop.k16s.local
+      http:
+        paths:
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: shop-svc
+              port:
+                number: 80
+  ```
+  ```bash
+  vi ingress.yaml
+  kubectl apply -f ingress.yaml
+  kubectl -n shop describe ingress shop-ingress
+  ```
+
+  The same in one command: `kubectl -n shop create ingress shop-ingress --class=nginx --rule="shop.k16s.local/*=shop-svc:80,tls=shop-tls"`.
+
+  Why: in `kubectl create ingress`, the path `/*` gives `pathType: Prefix`. A path `/` without `*` gives `Exact`.

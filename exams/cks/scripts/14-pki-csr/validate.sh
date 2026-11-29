@@ -16,21 +16,42 @@ fi
 
 SUBJECT=$(openssl req -in "$CSR" -noout -subject 2>/dev/null)
 
+# subj_has ATTR VALUE: the subject has ATTR with exactly VALUE (not "devops" for "dev")
+subj_has() {
+  openssl req -in "$CSR" -noout -subject -nameopt RFC2253 2>/dev/null | python3 -c "
+import sys,re
+s=sys.stdin.read().strip()
+s=s[len('subject='):] if s.startswith('subject=') else s
+parts=[p.strip() for p in re.split(r'(?<!\\\\)[,+]', s)]
+vals=[p.split('=',1)[1] for p in parts if '=' in p and p.split('=',1)[0].strip()==sys.argv[1]]
+assert sys.argv[2] in vals and (sys.argv[1]!='CN' or vals==[sys.argv[2]])
+print('ok')
+" "$1" "$2" 2>/dev/null | grep -q ok
+}
+
 # CN=alice
-if ! echo "$SUBJECT" | grep -q "CN\s*=\s*alice\|CN = alice"; then
+if ! subj_has CN alice; then
   echo "FAIL: CSR subject missing CN=alice (got: $SUBJECT)"
   exit 1
 fi
 
 # O=dev
-if ! echo "$SUBJECT" | grep -q "O\s*=\s*dev\b\|O = dev"; then
+if ! subj_has O dev; then
   echo "FAIL: CSR subject missing O=dev (got: $SUBJECT)"
   exit 1
 fi
 
 # O=ops
-if ! echo "$SUBJECT" | grep -q "O\s*=\s*ops\b\|O = ops"; then
+if ! subj_has O ops; then
   echo "FAIL: CSR subject missing O=ops (got: $SUBJECT)"
+  exit 1
+fi
+
+# The CSR must be made from alice.key (same public key)
+CSR_PUB=$(openssl req -in "$CSR" -noout -pubkey 2>/dev/null)
+KEY_PUB=$(openssl pkey -in /opt/cks-pki/alice.key -pubout 2>/dev/null)
+if [[ -z "$CSR_PUB" || "$CSR_PUB" != "$KEY_PUB" ]]; then
+  echo "FAIL: $CSR is not made from the key /opt/cks-pki/alice.key"
   exit 1
 fi
 

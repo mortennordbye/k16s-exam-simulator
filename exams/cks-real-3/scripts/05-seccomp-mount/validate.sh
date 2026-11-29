@@ -22,6 +22,11 @@ if [[ "$BLOCKS_MOUNT" != "ok" ]]; then
   exit 1
 fi
 
+if ! python3 -c "import json; assert json.load(open('/var/lib/kubelet/seccomp/profiles/block-mount.json')).get('defaultAction') == 'SCMP_ACT_ALLOW'" 2>/dev/null; then
+  echo "FAIL: block-mount.json must have defaultAction SCMP_ACT_ALLOW"
+  exit 1
+fi
+
 # Check deployment uses the profile
 DEPLOY=$(kubectl get deployment mount-block -n seccomp-mount -o json 2>/dev/null) || {
   echo "FAIL: deployment mount-block not found in seccomp-mount"

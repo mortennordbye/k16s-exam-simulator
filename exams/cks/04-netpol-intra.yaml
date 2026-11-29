@@ -1,7 +1,7 @@
 id: 04-netpol-intra
 title: Allow Only Intra-Namespace Traffic
 weight: 3
-context: ""
+context: ssh controlplane
 description: |
   In namespace `netpol-intra`, create a NetworkPolicy named `intra-namespace-only` that:
 
@@ -11,3 +11,28 @@ description: |
 
   The namespace already has the automatic label `kubernetes.io/metadata.name=netpol-intra`.
 hint: "Use a `namespaceSelector` with `matchLabels: {kubernetes.io/metadata.name: netpol-intra}` combined with an empty `podSelector: {}` to match all pods in the namespace."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: intra-namespace-only
+    namespace: netpol-intra
+  spec:
+    podSelector: {}
+    policyTypes:
+    - Ingress
+    ingress:
+    - from:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: netpol-intra
+  ```
+  ```bash
+  vi intra.yaml
+  kubectl apply -f intra.yaml
+  ```
+
+  Why: `podSelector: {}` in `spec` selects all pods in the namespace. The `namespaceSelector` on the automatic label `kubernetes.io/metadata.name` allows only pods of the same namespace. A `from` with only `podSelector: {}` also works, because a podSelector alone means the policy's own namespace.

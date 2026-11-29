@@ -1,7 +1,7 @@
 id: 11-netpol-multi
 title: Zone-Based Ingress and Egress with DMZ and Internal Namespaces
 weight: 7
-context: ""
+context: ssh controlplane
 description: |
   Namespace `netpol-multi` contains pods with label `app=app1`.
   Namespaces `dmz` and `internal` exist but are not yet labelled.
@@ -19,3 +19,63 @@ description: |
   4. Save the policy YAML to `/opt/cks3-netpol/restrict-ingress-egress.yaml`
 hint: |
   Specify both `Ingress` and `Egress` in `policyTypes`. The DNS egress rule uses a `podSelector: {}` with no `namespaceSelector`, which scopes it to the same namespace.
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Label the namespaces:
+  ```bash
+  kubectl label namespace dmz zone=dmz
+  kubectl label namespace internal zone=internal
+  ```
+
+  Write the policy to the file the task names:
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: restrict-ingress-egress
+    namespace: netpol-multi
+  spec:
+    podSelector:
+      matchLabels:
+        app: app1
+    policyTypes:
+    - Ingress
+    - Egress
+    ingress:
+    - from:
+      - namespaceSelector:
+          matchLabels:
+            zone: dmz
+        podSelector:
+          matchLabels:
+            role: client
+      ports:
+      - protocol: TCP
+        port: 8080
+    egress:
+    - to:
+      - namespaceSelector:
+          matchLabels:
+            zone: internal
+        podSelector:
+          matchLabels:
+            role: db
+      ports:
+      - protocol: TCP
+        port: 3306
+    - to:
+      - podSelector: {}
+      ports:
+      - protocol: UDP
+        port: 53
+  ```
+  ```bash
+  mkdir -p /opt/cks3-netpol
+  vi /opt/cks3-netpol/restrict-ingress-egress.yaml
+  kubectl apply -f /opt/cks3-netpol/restrict-ingress-egress.yaml
+  kubectl describe networkpolicy restrict-ingress-egress -n netpol-multi
+  ```
+
+  Why: both `Ingress` and `Egress` in `policyTypes`, or the egress part has no effect. A `podSelector: {}` with no `namespaceSelector` means "all pods in this namespace".
+  Why: in a real cluster CoreDNS runs in `kube-system`. Then the DNS rule needs `namespaceSelector` with `kubernetes.io/metadata.name: kube-system`.

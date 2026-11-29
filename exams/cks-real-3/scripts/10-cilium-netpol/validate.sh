@@ -38,4 +38,38 @@ if [[ "$(probe frontend database)" != ok || "$(probe other "$WORLD")" != ok ]]; 
   exit 1
 fi
 
+# cnpy <name> '<python asserts>': S = spec of the CiliumNetworkPolicy, app(sel) = the
+# app label a selector requires (a "k8s:" or "any:" key prefix is the same).
+cnpy() { R "$K get ciliumnetworkpolicy $1 -o json" | python3 -c '
+import sys, json
+S = json.load(sys.stdin).get("spec") or {}
+def app(sel):
+    sel = sel or {}
+    ml = {k.split(":", 1)[-1] if k.startswith(("k8s:", "any:")) else k: v for k, v in (sel.get("matchLabels") or {}).items()}
+    me = [e for e in sel.get("matchExpressions") or []]
+    if me or set(ml) != {"app"}:
+        return None
+    return ml["app"]
+'"$2" >/dev/null 2>&1; }
+
+if ! cnpy backend-ingress 'assert app(S.get("endpointSelector")) == "backend"' ||
+   ! cnpy backend-deny-database 'assert app(S.get("endpointSelector")) == "backend"' ||
+   ! cnpy frontend-deny-world 'assert app(S.get("endpointSelector")) == "frontend"'; then
+  echo "FAIL: the endpointSelector must be exactly app=backend (backend-ingress, backend-deny-database) or app=frontend (frontend-deny-world)"
+  exit 1
+fi
+
+if ! cnpy backend-ingress '
+rules = S.get("ingress") or []
+assert rules and not S.get("ingressDeny")
+for r in rules:
+    assert set(r) <= {"fromEndpoints", "toPorts"}
+    assert r.get("fromEndpoints") and all(app(e) == "frontend" for e in r["fromEndpoints"])
+    tp = r.get("toPorts") or []
+    assert tp and all(not t.get("rules") and t.get("ports") for t in tp)
+    assert all(str(p.get("port")) == "80" and p.get("protocol") == "TCP" and not p.get("endPort") for t in tp for p in t["ports"])'; then
+  echo "FAIL: backend-ingress must allow ingress only from endpoints app=frontend and only on TCP port 80 (every ingress rule with fromEndpoints app=frontend and toPorts TCP 80)"
+  exit 1
+fi
+
 echo "PASS: CiliumNetworkPolicies allow frontend to backend on port 80, deny backend to database and frontend to world"

@@ -2,7 +2,7 @@ id: 14-aa-preloaded
 requires: heavy
 title: Apply a Preloaded AppArmor Profile via Pod Annotation
 weight: 4
-context: controlplane
+context: ssh controlplane
 description: |
   AppArmor profile `k8s-no-proc-write` is already loaded on the controlplane node.
 
@@ -24,3 +24,36 @@ hint: |
   kubectl get pod proc-guard -n apparmor-3 -o jsonpath='{.metadata.annotations}' \
     > /opt/cks3-apparmor/proc-guard-annotations.txt
   ```
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Check that the profile is loaded:
+  ```bash
+  sudo aa-status | grep k8s-no-proc-write
+  ```
+
+  Write the pod YAML. Use the annotation, because the task wants the annotations saved:
+  ```yaml
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: proc-guard
+    namespace: apparmor-3
+    annotations:
+      container.apparmor.security.beta.kubernetes.io/app: localhost/k8s-no-proc-write
+  spec:
+    nodeName: controlplane
+    containers:
+    - name: app
+      image: busybox:latest
+      command: ["sleep", "3600"]
+  ```
+  ```bash
+  vi proc-guard.yaml
+  kubectl apply -f proc-guard.yaml
+  kubectl get pod proc-guard -n apparmor-3
+  sudo mkdir -p /opt/cks3-apparmor
+  kubectl get pod proc-guard -n apparmor-3 -o jsonpath='{.metadata.annotations}' | sudo tee /opt/cks3-apparmor/proc-guard-annotations.txt
+  ```
+
+  Why: the annotation key ends with the container name (`/app`) and the value starts with `localhost/`. The API server copies it into `securityContext.appArmorProfile`. On new clusters the field is the preferred way.

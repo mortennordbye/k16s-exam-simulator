@@ -10,3 +10,68 @@ description: |
   2. Configure the kube-apiserver on `controlplane` to use this file.
   3. Make sure that all existing secrets in namespace `team-green` are stored encrypted in etcd.
 hint: "Use the `identity` provider as the last provider. A secret is only encrypted when it is written again."
+solution: |
+  `ssh controlplane` and become root with `sudo -i`.
+
+  Make a random 32-byte key:
+  ```bash
+  mkdir -p /etc/kubernetes/enc
+  head -c 32 /dev/urandom | base64
+  vi /etc/kubernetes/enc/encryption.yaml
+  ```
+
+  Write the file and paste the key as `secret`:
+  ```yaml
+  apiVersion: apiserver.config.k8s.io/v1
+  kind: EncryptionConfiguration
+  resources:
+  - resources:
+    - secrets
+    providers:
+    - aescbc:
+        keys:
+        - name: key1
+          secret: <paste the base64 key here>
+    - identity: {}
+  ```
+
+  Back up the kube-apiserver manifest, then edit it:
+  ```bash
+  cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/kube-apiserver.yaml.bak
+  vi /etc/kubernetes/manifests/kube-apiserver.yaml
+  ```
+
+  Add this flag under `command:`:
+  ```yaml
+      - --encryption-provider-config=/etc/kubernetes/enc/encryption.yaml
+  ```
+
+  Add under `volumeMounts:`:
+  ```yaml
+      - name: enc
+        mountPath: /etc/kubernetes/enc
+        readOnly: true
+  ```
+
+  Add under `volumes:`:
+  ```yaml
+    - name: enc
+      hostPath:
+        path: /etc/kubernetes/enc
+        type: DirectoryOrCreate
+  ```
+
+  Wait for the kube-apiserver, then write all secrets in `team-green` again so they are stored encrypted:
+  ```bash
+  watch crictl ps --name kube-apiserver
+  kubectl get pod -n kube-system
+  kubectl -n team-green get secrets -o json | kubectl replace -f -
+  ```
+
+  Check one secret in etcd. The value must start with `k8s:enc:aescbc:v1:key1`:
+  ```bash
+  ETCDCTL_API=3 etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/apiserver-etcd-client.crt --key=/etc/kubernetes/pki/apiserver-etcd-client.key get /registry/secrets/team-green/db-creds | hexdump -C | head
+  ```
+
+  Why: `aescbc` must be the first provider, it encrypts new writes. `identity` last keeps old plain text data readable.
+  Why: existing secrets stay plain text until you write them again with `kubectl replace`.

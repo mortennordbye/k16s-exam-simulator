@@ -2,7 +2,7 @@ id: 12-aa-multi-container
 requires: heavy
 title: Apply Different AppArmor Profiles to Two Containers
 weight: 7
-context: controlplane
+context: ssh controlplane
 description: |
   Two AppArmor profiles are already loaded on `controlplane`:
   - `k8s-readonly` — denies all file writes
@@ -35,3 +35,46 @@ hint: |
   ```
   Or via pod annotations (one annotation per container):
   `container.apparmor.security.beta.kubernetes.io/c1: localhost/k8s-readonly`
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Check that both profiles are loaded:
+  ```bash
+  aa-status | grep k8s-
+  ```
+
+  Write the Pod manifest to the file the task names:
+  ```yaml
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: multi-aa
+    namespace: apparmor-multi
+  spec:
+    nodeName: controlplane
+    containers:
+    - name: c1
+      image: busybox:latest
+      command: ["sleep", "3600"]
+      securityContext:
+        appArmorProfile:
+          type: Localhost
+          localhostProfile: k8s-readonly
+    - name: c2
+      image: busybox:latest
+      command: ["sleep", "3600"]
+      securityContext:
+        appArmorProfile:
+          type: Localhost
+          localhostProfile: k8s-tmpwrite
+  ```
+  ```bash
+  vi /opt/cks2-apparmor/multi-aa.yaml
+  kubectl apply -f /opt/cks2-apparmor/multi-aa.yaml
+  kubectl -n apparmor-multi get pod multi-aa
+  kubectl -n apparmor-multi exec multi-aa -c c2 -- touch /tmp/ok
+  kubectl -n apparmor-multi exec multi-aa -c c1 -- touch /tmp/bad
+  ```
+  The `c2` write works. The `c1` write fails.
+
+  Why: set `appArmorProfile` in each container's `securityContext`. A pod-level profile would give both containers the same profile.

@@ -14,3 +14,37 @@ description: |
 
   2. Submit it as a Kubernetes `CertificateSigningRequest` named `alice` (signer `kubernetes.io/kube-apiserver-client`), approve it, and save the issued certificate to `/opt/cks-pki/alice.crt`.
 hint: "Use `openssl req -new -key alice.key -out alice.csr -subj '/CN=alice/O=dev/O=ops'`. The CSR object takes the base64 CSR in `spec.request` and `usages: [client auth]`. Then `kubectl certificate approve alice` and read `.status.certificate` (base64)."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Create the CSR file from the given key. Each `O=` becomes one group:
+  ```bash
+  cd /opt/cks-pki
+  openssl req -new -key alice.key -out alice.csr -subj "/CN=alice/O=dev/O=ops"
+  openssl req -in alice.csr -noout -subject
+  ```
+
+  Submit it as a Kubernetes object. `spec.request` is the CSR file as one base64 line:
+  ```bash
+  cat <<EOT | kubectl apply -f -
+  apiVersion: certificates.k8s.io/v1
+  kind: CertificateSigningRequest
+  metadata:
+    name: alice
+  spec:
+    request: $(base64 -w0 alice.csr)
+    signerName: kubernetes.io/kube-apiserver-client
+    usages:
+    - client auth
+  EOT
+  ```
+
+  Approve it and save the certificate:
+  ```bash
+  kubectl certificate approve alice
+  kubectl get csr alice
+  kubectl get csr alice -o jsonpath='{.status.certificate}' | base64 -d > /opt/cks-pki/alice.crt
+  openssl x509 -in /opt/cks-pki/alice.crt -noout -subject
+  ```
+
+  Why: `.status.certificate` is base64. Decode it before you save it, or the file is not a valid certificate. Use `-subj` with two `O=` parts for two groups.

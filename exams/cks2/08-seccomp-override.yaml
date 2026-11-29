@@ -1,7 +1,7 @@
 id: 08-seccomp-override
 title: Override Pod-Level Seccomp with a Container Localhost Profile
 weight: 6
-context: controlplane
+context: ssh controlplane
 description: |
   A seccomp profile `profiles/allow-read.json` already exists at
   `/var/lib/kubelet/seccomp/profiles/allow-read.json` on `controlplane`.
@@ -16,3 +16,40 @@ description: |
   3. Container: image `nginx:alpine`, `nodeName: controlplane`
   4. Save the Pod YAML to `/opt/cks2-seccomp/seccomp-override.yaml`
 hint: "Set `securityContext.seccompProfile` at both `spec` level (RuntimeDefault) and at `spec.containers[0]` level (Localhost). The container-level profile takes precedence. The `localhostProfile` path is relative to `/var/lib/kubelet/seccomp/`."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Check that the profile is there:
+  ```bash
+  ls /var/lib/kubelet/seccomp/profiles/
+  ```
+
+  Write the Pod manifest to the file the task names:
+  ```yaml
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: seccomp-override
+    namespace: seccomp-override
+  spec:
+    nodeName: controlplane
+    securityContext:
+      seccompProfile:
+        type: RuntimeDefault
+    containers:
+    - name: app
+      image: nginx:alpine
+      securityContext:
+        seccompProfile:
+          type: Localhost
+          localhostProfile: profiles/allow-read.json
+  ```
+  ```bash
+  vi /opt/cks2-seccomp/seccomp-override.yaml
+  kubectl apply -f /opt/cks2-seccomp/seccomp-override.yaml
+  kubectl -n seccomp-override get pod seccomp-override -o yaml | grep -A3 seccompProfile
+  ```
+
+  Note: `allow-read.json` allows very few syscalls, so nginx can fail to start. The grader does not check the pod status.
+
+  Why: the container-level `seccompProfile` overrides the pod-level one. `localhostProfile` is relative to `/var/lib/kubelet/seccomp/`.

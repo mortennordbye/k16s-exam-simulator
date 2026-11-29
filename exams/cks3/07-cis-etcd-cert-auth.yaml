@@ -1,7 +1,7 @@
 id: 07-cis-etcd-cert-auth
 title: Enable etcd Client and Peer Certificate Auth (CIS 2.1/2.2)
 weight: 4
-context: controlplane
+context: ssh controlplane
 description: |
   CIS Benchmarks 2.1 and 2.2 require that etcd enforces TLS certificate authentication for client and peer connections.
 
@@ -16,3 +16,33 @@ hint: |
   grep 'cert-auth' /etc/kubernetes/manifests/etcd.yaml \
     > /opt/cks3-cis/etcd-cert-auth.txt
   ```
+solution: |
+  `ssh controlplane`, then become root and back up the manifest. Keep the backup outside `/etc/kubernetes/manifests`.
+
+  ```bash
+  sudo -i
+  cp /etc/kubernetes/manifests/etcd.yaml /root/etcd.yaml.bak
+  vi /etc/kubernetes/manifests/etcd.yaml
+  ```
+
+  Add both lines to the `command:` list, with the same indent as the other flags:
+  ```yaml
+  spec:
+    containers:
+    - command:
+      - etcd
+      - --client-cert-auth=true
+      - --peer-client-cert-auth=true
+      - --advertise-client-urls=...
+  ```
+
+  etcd restarts, and the API server fails until etcd is back. Wait for both, then save the lines:
+  ```bash
+  watch crictl ps --name 'etcd|kube-apiserver'
+  kubectl get pod -n kube-system
+  mkdir -p /opt/cks3-cis
+  grep 'cert-auth' /etc/kubernetes/manifests/etcd.yaml > /opt/cks3-cis/etcd-cert-auth.txt
+  cat /opt/cks3-cis/etcd-cert-auth.txt
+  ```
+
+  Why: the two flags are separate. `--client-cert-auth` protects the client port 2379, `--peer-client-cert-auth` protects the peer port 2380.

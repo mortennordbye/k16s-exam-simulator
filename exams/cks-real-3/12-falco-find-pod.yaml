@@ -12,3 +12,31 @@ description: |
   2. Scale the deployment that owns this pod to `0` replicas. Do not change other deployments.
   3. Write the namespace and the name of the pod to `/opt/cks-falco/suspicious-pod.txt` in the format `<namespace>/<pod-name>`.
 hint: "Falco alerts include `k8s_ns_name` and `k8s_pod_name`. Search the journal for `shadow`."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  ```
+
+  Search the Falco alerts for `/etc/shadow`:
+  ```bash
+  journalctl -u falco --since "-10min" --no-pager | grep shadow | tail -n 3
+  ```
+  The alert shows `k8s_pod_name=reporter-...` and `k8s_ns_name=finance`.
+
+  Write the file first, while the pod still exists. Use the full pod name from the alert:
+  ```bash
+  kubectl -n finance get pods
+  mkdir -p /opt/cks-falco
+  echo "finance/reporter-xxxxxxxxxx-xxxxx" > /opt/cks-falco/suspicious-pod.txt
+  cat /opt/cks-falco/suspicious-pod.txt
+  ```
+
+  Find the owner deployment and scale it to 0:
+  ```bash
+  kubectl -n finance get deployment
+  kubectl -n finance scale deployment reporter --replicas=0
+  kubectl -n finance get pods
+  ```
+
+  Why: the pod name is gone after the scale-down, so copy it first. The grader needs the full pod name with both hash parts, not only `reporter`.

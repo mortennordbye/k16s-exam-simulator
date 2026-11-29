@@ -1,7 +1,7 @@
 id: 03-netpol-microseg
 title: Microsegmentation — Deny All Ingress, Selective Worker Egress
 weight: 6
-context: ""
+context: ssh controlplane
 description: |
   Namespace `netpol-internal` contains pods with labels `role=worker`, `role=api`, and `role=metrics`.
 
@@ -15,3 +15,53 @@ description: |
      - Allows egress to pods with label `role=metrics` on **TCP port 9100**
      - Denies all other egress (`policyTypes: [Egress]`)
 hint: "For deny-all-ingress: `podSelector: {}` selects all pods, and setting `policyTypes: [Ingress]` with no `ingress:` key enforces the deny. For worker-egress-internal: use two separate `egress` rules, each with a `podSelector` and a single port."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Write both policies to one file:
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: deny-all-ingress
+    namespace: netpol-internal
+  spec:
+    podSelector: {}
+    policyTypes:
+    - Ingress
+  ---
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: worker-egress-internal
+    namespace: netpol-internal
+  spec:
+    podSelector:
+      matchLabels:
+        role: worker
+    policyTypes:
+    - Egress
+    egress:
+    - to:
+      - podSelector:
+          matchLabels:
+            role: api
+      ports:
+      - protocol: TCP
+        port: 7000
+    - to:
+      - podSelector:
+          matchLabels:
+            role: metrics
+      ports:
+      - protocol: TCP
+        port: 9100
+  ```
+  ```bash
+  vi microseg.yaml
+  kubectl apply -f microseg.yaml
+  kubectl -n netpol-internal describe networkpolicy
+  ```
+
+  Why: `deny-all-ingress` must have no `ingress:` rules. One empty rule `- {}` allows all ingress.
+  Why: two egress rules keep port 7000 for api only and port 9100 for metrics only.

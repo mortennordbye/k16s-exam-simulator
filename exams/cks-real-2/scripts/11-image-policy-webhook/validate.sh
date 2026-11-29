@@ -43,6 +43,19 @@ then
   exit 1
 fi
 
+if ! python3 - "${KUBECONF:-/etc/kubernetes/policywebhook/kubeconf}" <<'PY' >/dev/null 2>&1
+import sys, yaml, base64
+CA = "/etc/kubernetes/policywebhook/webhook-ca.crt"
+c = yaml.safe_load(open(sys.argv[1]))["clusters"][0]["cluster"]
+assert not c.get("insecure-skip-tls-verify")
+assert c.get("certificate-authority") == CA or (
+    c.get("certificate-authority-data") and base64.b64decode(c["certificate-authority-data"]).strip() == open(CA, "rb").read().strip())
+PY
+then
+  echo "FAIL: the webhook kubeconfig must trust the backend CA /etc/kubernetes/policywebhook/webhook-ca.crt (no insecure-skip-tls-verify)"
+  exit 1
+fi
+
 OUT=$(kubectl -n team-red run "ipw-$RANDOM" --image=nginx:latest --dry-run=server -o name 2>&1)
 if [[ "$READY" != "yes" ]] || ! echo "$OUT" | grep -qi "image policy webhook"; then
   echo "FAIL: a pod with image nginx:latest in namespace team-red is not rejected by the image policy webhook"

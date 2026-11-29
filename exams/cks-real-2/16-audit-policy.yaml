@@ -22,3 +22,81 @@ description: |
 
   Make sure the kube-apiserver is running again when you are done.
 hint: "Rules are matched in order and the first match wins. The kube-apiserver container needs hostPath volumes for the policy file and for the log directory."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  ```
+
+  Write the policy to `/etc/kubernetes/audit/policy.yaml`. The order matters, and the catch-all `None` rule is last:
+  ```yaml
+  apiVersion: audit.k8s.io/v1
+  kind: Policy
+  omitStages:
+  - RequestReceived
+  rules:
+  - level: Metadata
+    namespaces: ["prod-secure"]
+    resources:
+    - group: ""
+      resources: ["secrets"]
+  - level: RequestResponse
+    verbs: ["create", "update", "patch", "delete"]
+    resources:
+    - group: ""
+      resources: ["pods"]
+  - level: Request
+    namespaces: ["prod-secure"]
+    resources:
+    - group: "apps"
+      resources: ["deployments"]
+  - level: None
+  ```
+  ```bash
+  vi /etc/kubernetes/audit/policy.yaml
+  ```
+
+  Back up the kube-apiserver manifest, then edit it:
+  ```bash
+  cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/kube-apiserver.yaml.bak
+  vi /etc/kubernetes/manifests/kube-apiserver.yaml
+  ```
+
+  Add the flags to the `command:` list:
+  ```yaml
+      - --audit-policy-file=/etc/kubernetes/audit/policy.yaml
+      - --audit-log-path=/var/log/kubernetes/audit/audit.log
+      - --audit-log-maxbackup=2
+      - --audit-log-maxage=10
+  ```
+
+  Add the mounts under `volumeMounts:`:
+  ```yaml
+      - mountPath: /etc/kubernetes/audit
+        name: audit-policy
+        readOnly: true
+      - mountPath: /var/log/kubernetes/audit
+        name: audit-log
+  ```
+
+  Add the volumes under `volumes:`:
+  ```yaml
+    - hostPath:
+        path: /etc/kubernetes/audit
+        type: DirectoryOrCreate
+      name: audit-policy
+    - hostPath:
+        path: /var/log/kubernetes/audit
+        type: DirectoryOrCreate
+      name: audit-log
+  ```
+
+  Wait for the API server, then check the log:
+  ```bash
+  watch crictl ps
+  kubectl get pod -n kube-system
+  kubectl -n prod-secure create secret generic test --from-literal=k=v
+  tail -n 3 /var/log/kubernetes/audit/audit.log
+  ```
+
+  Why: the first matching rule wins, so `level: None` must be the last rule. The starter `- level: Metadata` catch-all must go. The log volume must not be `readOnly`.

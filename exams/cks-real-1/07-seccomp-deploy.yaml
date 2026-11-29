@@ -8,3 +8,28 @@ description: |
   1. **Patch** the Deployment to apply `RuntimeDefault` seccomp at the **pod level**.
   2. Wait for the rollout to complete.
 hint: "Add `spec.template.spec.securityContext.seccompProfile.type: RuntimeDefault` to the deployment. Use `kubectl patch`, `kubectl edit`, or a strategic merge patch."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Add the seccomp profile to the pod level `securityContext` of the pod template:
+  ```bash
+  kubectl -n seccomp-apps edit deployment seccomp-app
+  ```
+  ```yaml
+  spec:
+    template:
+      spec:
+        securityContext:
+          seccompProfile:
+            type: RuntimeDefault
+        containers:
+        - name: app
+          image: nginx:alpine
+  ```
+  ```bash
+  kubectl -n seccomp-apps rollout status deployment seccomp-app
+  kubectl -n seccomp-apps get deployment seccomp-app -o jsonpath='{.spec.template.spec.securityContext}'
+  kubectl -n seccomp-apps get pods -o wide
+  ```
+
+  Why: pod level means `spec.template.spec.securityContext`, not the container `securityContext`. The grader also wants the rollout complete with 1 ready replica.

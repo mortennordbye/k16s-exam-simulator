@@ -9,3 +9,20 @@ description: |
 
   Delete every binary in `/opt/candidate-binaries` whose SHA512 checksum does not match the official one. Keep the binaries that match and keep `SHA512SUMS.txt`.
 hint: "`sha512sum` computes a checksum. `sha512sum -c` can compare many files at once."
+solution: |
+  `ssh controlplane` and become root with `sudo -i`.
+
+  Compare all files with the official list:
+  ```bash
+  cd /opt/candidate-binaries
+  sha512sum -c SHA512SUMS.txt
+  ```
+
+  The output shows `FAILED` for `kubelet` and `kube-apiserver`. Delete only those:
+  ```bash
+  rm /opt/candidate-binaries/kubelet /opt/candidate-binaries/kube-apiserver
+  sha512sum -c SHA512SUMS.txt
+  ls /opt/candidate-binaries
+  ```
+
+  Why: run `sha512sum -c` from inside the directory, because the list has file names without a path. Keep `SHA512SUMS.txt`.

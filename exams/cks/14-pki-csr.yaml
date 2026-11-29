@@ -1,7 +1,7 @@
 id: 14-pki-csr
 title: Create a Certificate Signing Request for a User
 weight: 4
-context: controlplane
+context: ssh controlplane
 description: |
   A private key for user **alice** exists at `/opt/cks-pki/alice.key`.
 
@@ -12,3 +12,12 @@ description: |
 
   (The user alice is a member of both the `dev` and `ops` groups.)
 hint: "Use `openssl req -new -key alice.key -out alice.csr -subj '/CN=alice/O=dev/O=ops'`. Verify with `openssl req -in alice.csr -text -noout | grep Subject`."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  ```bash
+  openssl req -new -key /opt/cks-pki/alice.key -out /opt/cks-pki/alice.csr -subj "/CN=alice/O=dev/O=ops"
+  openssl req -in /opt/cks-pki/alice.csr -noout -subject
+  ```
+
+  Why: Kubernetes reads the user name from CN and the groups from O. Repeat `/O=` once for each group.

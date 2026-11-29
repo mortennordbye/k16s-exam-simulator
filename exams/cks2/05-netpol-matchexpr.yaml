@@ -1,7 +1,7 @@
 id: 05-netpol-matchexpr
 title: Ingress with matchExpressions Pod Selector
 weight: 6
-context: ""
+context: ssh controlplane
 description: |
   Namespace `netpol-expressions` contains:
   - Pods with label `app=backend`
@@ -23,3 +23,39 @@ hint: |
       values: [frontend, api]
   ```
   No `namespaceSelector` is needed — an ingress rule with only a `podSelector` and no `namespaceSelector` scopes to the same namespace.
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Write the policy to a file:
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: NetworkPolicy
+  metadata:
+    name: backend-allow-tier
+    namespace: netpol-expressions
+  spec:
+    podSelector:
+      matchLabels:
+        app: backend
+    policyTypes:
+    - Ingress
+    ingress:
+    - from:
+      - podSelector:
+          matchExpressions:
+          - key: tier
+            operator: In
+            values:
+            - frontend
+            - api
+      ports:
+      - protocol: TCP
+        port: 8080
+  ```
+  ```bash
+  vi backend-allow-tier.yaml
+  kubectl apply -f backend-allow-tier.yaml
+  kubectl -n netpol-expressions describe networkpolicy backend-allow-tier
+  ```
+
+  Why: one `matchExpressions` entry with `operator: In` and two values means "frontend or api". The target `podSelector` can stay `matchLabels`; only the ingress peer must use `matchExpressions`.

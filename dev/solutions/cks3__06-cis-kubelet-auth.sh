@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Reference solution for cks3/06-cis-kubelet-auth
+export KUBECONFIG=/etc/kubernetes/admin.conf
+C=/var/lib/kubelet/config.yaml
+
+# wait_kubelet: kubelet healthy, node Ready, configz served
+wait_kubelet() { sleep 5; for i in $(seq 1 120); do curl -sf http://127.0.0.1:10248/healthz >/dev/null && kubectl get node controlplane -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null | grep -q True && kubectl get --raw /api/v1/nodes/controlplane/proxy/configz >/dev/null 2>&1 && return 0; sleep 2; done; echo "kubelet not back"; }
+
+cp $C /root/kubelet-config.yaml.bak
+python3 - <<'PY'
+import yaml
+C = "/var/lib/kubelet/config.yaml"
+d = yaml.safe_load(open(C))
+d.setdefault("authentication", {}).setdefault("anonymous", {})["enabled"] = False
+d.setdefault("authorization", {})["mode"] = "Webhook"
+open(C, "w").write(yaml.safe_dump(d, sort_keys=False))
+PY
+systemctl restart kubelet
+wait_kubelet
+mkdir -p /opt/cks3-cis
+grep -A2 'authentication:\|authorization:' $C > /opt/cks3-cis/kubelet-auth.txt

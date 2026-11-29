@@ -11,3 +11,56 @@ description: |
 
   Make sure the kube-apiserver is running and ready again when you are done.
 hint: "`apiVersion: apiserver.config.k8s.io/v1`, `kind: AuthenticationConfiguration`, field `anonymous` with `enabled` and `conditions` (a list of `path`). Do not combine it with the `--anonymous-auth` flag. The kube-apiserver container needs a hostPath volume for `/etc/kubernetes/authn`."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Write `/etc/kubernetes/authn/authn-config.yaml`:
+  ```yaml
+  apiVersion: apiserver.config.k8s.io/v1
+  kind: AuthenticationConfiguration
+  anonymous:
+    enabled: true
+    conditions:
+    - path: /livez
+    - path: /readyz
+    - path: /healthz
+  ```
+  ```bash
+  mkdir -p /etc/kubernetes/authn
+  vi /etc/kubernetes/authn/authn-config.yaml
+  ```
+
+  Back up the apiserver manifest first:
+  ```bash
+  cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/
+  vi /etc/kubernetes/manifests/kube-apiserver.yaml
+  ```
+  In the `command:` list, delete any `--anonymous-auth=...` line. Add `NodeRestriction` to the end of the existing plugin list, and add the new flag:
+  ```yaml
+      - --enable-admission-plugins=<existing plugins>,NodeRestriction
+      - --authentication-config=/etc/kubernetes/authn/authn-config.yaml
+  ```
+  Add to the container `volumeMounts:`:
+  ```yaml
+      - mountPath: /etc/kubernetes/authn
+        name: authn
+        readOnly: true
+  ```
+  Add to `volumes:`:
+  ```yaml
+    - hostPath:
+        path: /etc/kubernetes/authn
+        type: DirectoryOrCreate
+      name: authn
+  ```
+
+  Wait for the apiserver and test as an anonymous user:
+  ```bash
+  watch crictl ps
+  kubectl get --raw=/readyz
+  curl -sk https://localhost:6443/version
+  curl -sk https://localhost:6443/livez
+  ```
+  `/version` returns `401 Unauthorized`. `/livez` returns `ok`.
+
+  Why: `--anonymous-auth` and the `anonymous` block in `--authentication-config` cannot be used together: the apiserver does not start. Keep the other admission plugins, only append `NodeRestriction`.

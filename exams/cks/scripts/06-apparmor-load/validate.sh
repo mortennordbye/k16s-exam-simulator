@@ -24,31 +24,56 @@ if [[ "$STATUS" != "Running" ]]; then
   exit 1
 fi
 
-# Check AppArmor profile is applied (annotation OR native securityContext)
-POD_JSON=$(kubectl get pod "$POD" -o json)
+POD_JSON=$(kubectl get pod "$POD" -o json 2>/dev/null)
+
+# Check AppArmor profile is applied to container deny-etc
+# (annotation, container securityContext.appArmorProfile, or pod-level appArmorProfile)
 if ! python3 -c "
 import sys,json
 d=json.load(sys.stdin)
 profile='$PROFILE'
-
-# Check annotation style
-ann=d.get('metadata',{}).get('annotations',{})
-ann_match=any('localhost/'+profile in v for v in ann.values())
-
-# Check native securityContext style (K8s 1.30+)
-ctrs=d.get('spec',{}).get('containers',[])
-native_match=any(
-  c.get('securityContext',{}).get('appArmorProfile',{}).get('localhostProfile')==profile
-  for c in ctrs
-)
-pod_sc=d.get('spec',{}).get('securityContext',{})
-pod_native=pod_sc.get('appArmorProfile',{}).get('localhostProfile')==profile
-
-assert ann_match or native_match or pod_native, \
-  f'AppArmor profile {profile} not found in pod annotations or securityContext'
+spec=d.get('spec',{})
+c=next(c for c in spec.get('containers',[]) if c.get('name')=='deny-etc')
+eff=(c.get('securityContext') or {}).get('appArmorProfile')
+ann=(d.get('metadata',{}).get('annotations') or {}).get('container.apparmor.security.beta.kubernetes.io/deny-etc')
+if not eff and ann:
+  eff={'type':'Localhost','localhostProfile':ann[len('localhost/'):]} if ann.startswith('localhost/') else {'type':ann}
+if not eff:
+  eff=(spec.get('securityContext') or {}).get('appArmorProfile') or {}
+assert eff.get('type')=='Localhost' and eff.get('localhostProfile')==profile
 print('ok')
 " <<< "$POD_JSON" 2>/dev/null | grep -q ok; then
-  echo "FAIL: pod $POD does not have AppArmor profile $PROFILE applied"
+  echo "FAIL: pod $POD does not have AppArmor profile $PROFILE applied to container deny-etc"
+  exit 1
+fi
+
+# Container deny-etc: image busybox:latest, command sleep 3600
+if ! python3 -c "
+import sys,json,re
+d=json.load(sys.stdin)
+c=next(c for c in d['spec']['containers'] if c.get('name')=='deny-etc')
+img=c.get('image','')
+img=re.sub(r'^(docker\.io/)?(library/)?','',img)
+img=img if ':' in img else img+':latest'
+assert img=='busybox:latest', img
+cmd=' '.join(' '.join((c.get('command') or [])+(c.get('args') or [])).split())
+assert re.search(r'(^|[\s/])sleep 3600$', cmd), cmd
+print('ok')
+" <<< "$POD_JSON" 2>/dev/null | grep -q ok; then
+  echo "FAIL: pod $POD needs a container named deny-etc with image busybox:latest and command sleep 3600"
+  exit 1
+fi
+
+# Pod pinned to controlplane
+if [[ "$(kubectl get pod "$POD" -o jsonpath='{.spec.nodeName}' 2>/dev/null)" != "controlplane" ]]; then
+  echo "FAIL: pod $POD is not on node controlplane (nodeName: controlplane)"
+  exit 1
+fi
+
+# Live test: the profile must really block writes to /etc in the container
+AA_OUT=$(timeout 20 kubectl exec "$POD" -c deny-etc -- sh -c 'echo k16s > /etc/k16s-aa-check' 2>&1)
+if ! grep -qi "permission denied" <<< "$AA_OUT"; then
+  echo "FAIL: a write to /etc in container deny-etc is not denied (profile not enforced?)"
   exit 1
 fi
 
@@ -60,6 +85,12 @@ fi
 
 if ! grep -qi "permission denied\|operation not permitted" /opt/cks-apparmor/deny-etc-test.txt; then
   echo "FAIL: /opt/cks-apparmor/deny-etc-test.txt does not show write was denied (expected 'Permission denied')"
+  exit 1
+fi
+
+# The file must hold the output of the given command (it ends with "done")
+if ! grep -qx "done" /opt/cks-apparmor/deny-etc-test.txt; then
+  echo "FAIL: /opt/cks-apparmor/deny-etc-test.txt is not the output of the given exec command (no 'done' line)"
   exit 1
 fi
 

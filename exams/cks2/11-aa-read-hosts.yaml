@@ -2,7 +2,7 @@ id: 11-aa-read-hosts
 requires: heavy
 title: Create an AppArmor Profile Restricting /proc/sys Writes
 weight: 5
-context: controlplane
+context: ssh controlplane
 description: |
   Create and apply a custom AppArmor profile that allows reading `/etc/hosts` but
   denies writing to the `/proc/sys` filesystem.
@@ -24,3 +24,51 @@ description: |
 
   4. Save the Pod YAML to `/opt/cks2-apparmor/hosts-check.yaml`
 hint: "In the profile body, use `/etc/hosts r,` to allow reads and `deny /proc/sys/** w,` to block writes. Load with `apparmor_parser -r -W`. Apply via `securityContext.appArmorProfile.localhostProfile: k8s-read-hosts` or the legacy annotation."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Write the profile:
+  ```
+  #include <tunables/global>
+
+  profile k8s-read-hosts flags=(attach_disconnected,mediate_deleted) {
+    #include <abstractions/base>
+    file,
+    network,
+    capability,
+    /etc/hosts r,
+    deny /proc/sys/** w,
+  }
+  ```
+  ```bash
+  vi /etc/apparmor.d/k8s-read-hosts
+  apparmor_parser -r -W /etc/apparmor.d/k8s-read-hosts
+  aa-status | grep k8s-read-hosts
+  ```
+
+  Write the Pod manifest to the file the task names:
+  ```yaml
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: hosts-check
+    namespace: apparmor-hosts
+  spec:
+    nodeName: controlplane
+    containers:
+    - name: app
+      image: busybox:latest
+      command: ["sleep", "3600"]
+      securityContext:
+        appArmorProfile:
+          type: Localhost
+          localhostProfile: k8s-read-hosts
+  ```
+  ```bash
+  vi /opt/cks2-apparmor/hosts-check.yaml
+  kubectl apply -f /opt/cks2-apparmor/hosts-check.yaml
+  kubectl -n apparmor-hosts get pod hosts-check
+  kubectl -n apparmor-hosts exec hosts-check -- cat /etc/hosts
+  ```
+
+  Why: keep the `file,` line. A profile with only `/etc/hosts r,` blocks `/bin/sleep` and the pod never gets to Running. The grader needs the pod Running.

@@ -49,4 +49,21 @@ if [[ ! -f /opt/cks-seccomp/fixed-pod.yaml ]]; then
   exit 1
 fi
 
+# Same image as before: nginx:alpine
+if ! kubectl get pod unconfined-pod -n "$NS" -o json 2>/dev/null | python3 -c "
+import sys,json,re
+d=json.load(sys.stdin)
+imgs=[re.sub(r'^(docker\.io/)?(library/)?','',c.get('image','')) for c in d['spec']['containers']]
+assert 'nginx:alpine' in imgs, imgs
+print('ok')
+" 2>/dev/null | grep -q ok; then
+  echo "FAIL: pod unconfined-pod must use the same image nginx:alpine"
+  exit 1
+fi
+
+if ! k16s_saved_matches /opt/cks-seccomp/fixed-pod.yaml pod unconfined-pod "$NS"; then
+  echo "FAIL: /opt/cks-seccomp/fixed-pod.yaml does not match the live Pod unconfined-pod"
+  exit 1
+fi
+
 echo "PASS: pod unconfined-pod replaced with RuntimeDefault seccomp in namespace seccomp-fix"
