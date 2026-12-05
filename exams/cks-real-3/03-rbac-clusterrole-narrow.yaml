@@ -1,0 +1,46 @@
+id: 03-rbac-clusterrole-narrow
+title: Narrow a ServiceAccount's Access to Secrets
+weight: 8
+context: ssh controlplane
+description: |
+  ServiceAccount `report-exporter` in namespace `billing` can read all secrets in the cluster. It gets this access from ClusterRoleBinding `secret-readers`, which binds ClusterRole `secret-reader`.
+
+  - `report-exporter` must only be able to `get` the secret `stripe-api-key` in namespace `billing`. It must have no other access to secrets.
+  - Grant this access with Role `stripe-key-reader` and RoleBinding `stripe-key-reader` in namespace `billing`.
+  - ClusterRole `secret-reader` must not change. User `audit-bot` must keep its current access.
+hint: "Look at all subjects of ClusterRoleBinding `secret-readers` before you change it. Test with `kubectl auth can-i get secrets/<name> -n billing --as=system:serviceaccount:billing:report-exporter`."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  kubectl get clusterrolebinding secret-readers -o yaml
+  ```
+
+  The binding has two subjects: user `audit-bot` and ServiceAccount `report-exporter`. Do not delete the binding. Remove only the ServiceAccount subject:
+  ```bash
+  kubectl edit clusterrolebinding secret-readers
+  ```
+  ```yaml
+  subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: audit-bot
+  ```
+
+  Create the Role with a resource name, and the RoleBinding:
+  ```bash
+  kubectl -n billing create role stripe-key-reader --verb=get --resource=secrets --resource-name=stripe-api-key
+  kubectl -n billing create rolebinding stripe-key-reader --role=stripe-key-reader --serviceaccount=billing:report-exporter
+  ```
+
+  Check:
+  ```bash
+  SA=system:serviceaccount:billing:report-exporter
+  kubectl auth can-i get secrets/stripe-api-key -n billing --as=$SA       # yes
+  kubectl auth can-i get secrets/ledger-db-password -n billing --as=$SA   # no
+  kubectl auth can-i list secrets -n billing --as=$SA                     # no
+  kubectl auth can-i get secrets -n kube-system --as=$SA                  # no
+  kubectl auth can-i list secrets -A --as=audit-bot                       # yes
+  ```
+
+  Why: a `resourceNames` rule limits access to one object, but it cannot limit `list` or `watch`, so only `get` goes in the Role. Deleting the whole ClusterRoleBinding or editing the ClusterRole would also remove the access of `audit-bot`.

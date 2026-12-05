@@ -1,0 +1,58 @@
+id: 06-encryption-key-rotation
+requires: heavy
+title: Rotate the Encryption Key for Secrets
+weight: 7
+context: ssh controlplane
+description: |
+  The kube-apiserver on `controlplane` encrypts secrets at rest with the configuration `/etc/kubernetes/enc/encryption.yaml` (provider `aescbc`, key `key1`). Key `key1` must be rotated.
+
+  - Add a new `aescbc` key named `key2` (a random 32-byte key). All secrets written from now on must be encrypted with `key2`.
+  - Data that is encrypted with `key1` must stay readable.
+  - All existing secrets in namespace `treasury` must be stored in etcd encrypted with `key2`.
+
+  The kube-apiserver must be running and ready when you are done.
+hint: "The first key of the first provider encrypts new data; the other keys are only used to decrypt. The kube-apiserver reads the file only at start. A secret is encrypted again only when it is written again."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  cat /etc/kubernetes/enc/encryption.yaml
+  head -c 32 /dev/urandom | base64
+  cp /etc/kubernetes/enc/encryption.yaml /root/encryption.yaml.bak
+  vi /etc/kubernetes/enc/encryption.yaml
+  ```
+
+  Put `key2` first in the key list and keep `key1` after it:
+  ```yaml
+  apiVersion: apiserver.config.k8s.io/v1
+  kind: EncryptionConfiguration
+  resources:
+  - resources:
+    - secrets
+    providers:
+    - aescbc:
+        keys:
+        - name: key2
+          secret: <NEW-BASE64-KEY>
+        - name: key1
+          secret: <KEY1-AS-BEFORE>
+    - identity: {}
+  ```
+
+  The manifest does not change, so kubelet does not restart the kube-apiserver. Restart it by moving the manifest out and back:
+  ```bash
+  mv /etc/kubernetes/manifests/kube-apiserver.yaml /root/
+  sleep 20
+  mv /root/kube-apiserver.yaml /etc/kubernetes/manifests/
+  watch crictl ps            # wait for a new kube-apiserver container
+  kubectl get --raw=/readyz; echo
+  ```
+
+  Write the secrets of `treasury` again, then check one in etcd:
+  ```bash
+  kubectl -n treasury get secrets -o json | kubectl replace -f -
+  ETCDCTL_API=3 etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/apiserver-etcd-client.crt --key=/etc/kubernetes/pki/apiserver-etcd-client.key get /registry/secrets/treasury/ledger-db | hexdump -C | head -3
+  ```
+  The value starts with `k8s:enc:aescbc:v1:key2`.
+
+  Why: the apiserver encrypts with the first key and tries all keys to decrypt. If `key2` is after `key1`, new data still uses `key1`. If you remove `key1`, every secret that is still encrypted with it can no longer be read.
