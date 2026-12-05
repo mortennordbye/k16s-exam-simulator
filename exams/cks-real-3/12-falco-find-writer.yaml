@@ -1,0 +1,51 @@
+id: 12-falco-find-writer
+requires: heavy
+title: Find a Pod That Tampers with Log Files
+weight: 7
+context: ssh controlplane
+description: |
+  Falco runs on `controlplane` as the systemd service `falco`, with its default rules. Its alerts go to the journal.
+
+  One pod in namespace `logistics` empties log files again and again to hide its activity. Falco reports this.
+
+  1. Find this pod with Falco.
+  2. Write the namespace and the name of the pod to `/opt/cks-falco/log-tamper.txt`, in exactly this format:
+
+     ```
+     namespace: <namespace>
+     pod: <pod-name>
+     ```
+  3. Scale the deployment that owns this pod to `0` replicas. Do not change the other deployments.
+hint: "The default Falco rule for this is `Clear Log Activities`. Alerts include `k8s_ns_name` and `k8s_pod_name`."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  ```
+
+  Search the Falco alerts for tampered log files:
+  ```bash
+  journalctl -u falco --since "-10min" --no-pager | grep -i 'log files were tampered' | tail -n 3
+  ```
+  The alert shows `file=/var/log/auth.log`, `k8s_pod_name=courier-...` and `k8s_ns_name=logistics`.
+  Note: pod `dispatcher` also writes to `/var/log`, but it only appends. Falco does not report it.
+
+  Write the file first, while the pod still exists. Use the full pod name from the alert:
+  ```bash
+  kubectl -n logistics get pods
+  mkdir -p /opt/cks-falco
+  cat > /opt/cks-falco/log-tamper.txt <<'EOF'
+  namespace: logistics
+  pod: courier-xxxxxxxxxx-xxxxx
+  EOF
+  cat /opt/cks-falco/log-tamper.txt
+  ```
+
+  Find the owner deployment and scale it to 0:
+  ```bash
+  kubectl -n logistics get deployment
+  kubectl -n logistics scale deployment courier --replicas=0
+  kubectl -n logistics get pods
+  ```
+
+  Why: the pod name is gone after the scale-down, so copy it first. The grader needs the full pod name with both hash parts.
