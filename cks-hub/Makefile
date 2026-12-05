@@ -4,10 +4,11 @@ K16S_DIR := repos/k16s-exam-simulator
 K16S := $(K16S_DIR)/local/k16s-local
 # Exam-like lab: CKS mocks, Kubernetes v1.37 (exam version), 2 workers, remote desktop,
 # plus a second cluster cilium-cp (Cilium, Kubernetes v1.36, VM k16s-cilium: 2 CPU, 4 GB).
-K16S_FLAGS := --profile cks --k8s 1.37 --workers 2 --desktop --cpus 4 --memory 8 --disk 40 --cilium
-UI := http://localhost:8080/
-DESKTOP := 'http://localhost:8080/desktop/vnc.html?autoconnect=true&resize=remote&reconnect=true&path=desktop/websockify'
-TERMINAL := http://localhost:8080/terminal/
+PORT := 8180
+K16S_FLAGS := --port $(PORT) --profile cks --k8s 1.37 --workers 2 --desktop --cpus 4 --memory 8 --disk 40 --cilium
+UI := http://localhost:$(PORT)/
+DESKTOP := 'http://localhost:$(PORT)/desktop/vnc.html?autoconnect=true&resize=remote&reconnect=true&path=desktop/websockify'
+TERMINAL := http://localhost:$(PORT)/terminal/
 
 .DEFAULT_GOAL := help
 .PHONY: help today up stop status exam desktop terminal ssh ssh-cilium password rebuild rebuild-cilium destroy guide ui push clean plan scaffolds drills facts docs killercoda
