@@ -1,0 +1,41 @@
+id: 02-verify-binaries-report
+requires: heavy
+title: Find and Replace Tampered Binaries
+weight: 4
+context: ssh controlplane
+description: |
+  The binaries in `/opt/release-check/downloads` come from an untrusted mirror. The official SHA512 checksums are in `/opt/release-check/sha512-official.txt`.
+
+  - Write the file names of all binaries in `/opt/release-check/downloads` whose SHA512 checksum does not match the official one to `/opt/release-check/mismatch.txt`, one name per line.
+  - `/usr/local/bin/ci-kubectl` is used by the CI jobs on `controlplane` and was installed from the same mirror. It must be an exact copy of the official `kubectl`. Keep the path and keep it executable.
+  - Do not change or delete files in `/opt/release-check/downloads`.
+hint: "The official list uses the paths of the release archive, not the local file names. Compare the checksum values, not the names."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  cat /opt/release-check/sha512-official.txt
+  ```
+
+  The names in the list are release paths (`kubernetes/node/bin/kubelet`), so `sha512sum -c` does not find the files. Compare each checksum value with the list:
+  ```bash
+  cd /opt/release-check/downloads
+  for f in *; do
+    grep -q "$(sha512sum "$f" | cut -d' ' -f1)" ../sha512-official.txt || echo "$f"
+  done | tee /opt/release-check/mismatch.txt
+  ```
+  The result is `kube-proxy` and `kubelet`.
+
+  Check the copy in use:
+  ```bash
+  sha512sum /usr/local/bin/ci-kubectl
+  grep kubectl ../sha512-official.txt
+  ```
+  The values differ. `downloads/kubectl` matches the official list, so it is a good copy:
+  ```bash
+  cp /opt/release-check/downloads/kubectl /usr/local/bin/ci-kubectl
+  chmod 755 /usr/local/bin/ci-kubectl
+  sha512sum /usr/local/bin/ci-kubectl
+  ```
+
+  Why: a tampered binary can still run (extra bytes at the end do not stop it), so only the checksum shows the change. Use `cp`, not `mv`: the files in `downloads` must stay.
