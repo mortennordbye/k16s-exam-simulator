@@ -13,20 +13,25 @@ mkdir -p "$K" /var/log/falco
 # Keep a clean copy of /etc/falco from the first run; reset to it on every setup.
 [[ -d "$K/falco-etc.orig" ]] || cp -a /etc/falco "$K/falco-etc.orig"
 rm -rf /etc/falco && cp -a "$K/falco-etc.orig" /etc/falco
-rm -f /var/log/falco/alerts.log
+rm -f /var/log/falco/webshop-alerts.log
 systemctl restart falco
-kubectl create namespace falco-lab --dry-run=client -o yaml | kubectl apply -f -
-cat <<'EOF' | kubectl apply -f -
+pod() { # namespace name
+  kubectl create namespace "$1" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  cat <<EOF | kubectl apply -f -
 apiVersion: v1
 kind: Pod
 metadata:
-  name: probe
-  namespace: falco-lab
+  name: $2
+  namespace: $1
 spec:
   nodeName: controlplane
   containers:
-  - name: probe
-    image: busybox:1.37
-    command: ["sleep", "infinity"]
+  - name: $2
+    image: nginx:1.27-alpine
 EOF
-echo "Environment ready: Falco runs with its default configuration, pod falco-lab/probe"
+}
+pod webshop storefront
+pod backoffice inventory
+kubectl -n webshop wait --for=condition=Ready pod/storefront --timeout=40s >/dev/null || true
+kubectl -n backoffice wait --for=condition=Ready pod/inventory --timeout=40s >/dev/null || true
+echo "Environment ready: Falco runs with its default configuration, pods webshop/storefront and backoffice/inventory"

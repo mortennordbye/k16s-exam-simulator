@@ -1,0 +1,59 @@
+id: 14-immutable-nonroot
+title: Run a Deployment as Non-Root with an Immutable Filesystem
+weight: 6
+context: ssh controlplane
+description: |
+  Deployment `cart-api` in namespace `checkout` runs nginx. Harden its container:
+
+  - The processes run as user ID `20001` and group ID `20001`.
+  - The root filesystem of the container is read-only.
+  - The container has no Linux capabilities: drop all of them.
+  - Privilege escalation is not allowed.
+  - nginx must still run. It writes to `/tmp` and `/var/cache/nginx`: give each of these two paths its own `emptyDir` volume.
+
+  All `2` replicas must be ready. Keep the image.
+hint: "Pod and container `securityContext`. `kubectl exec ... -- id` shows the user and group of the running process. Check the pod logs if nginx does not start."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  `kubectl -n checkout edit deployment cart-api`. Add the security settings, the two mounts and the two `emptyDir` volumes to the pod template:
+  ```yaml
+      spec:
+        securityContext:
+          runAsUser: 20001
+          runAsGroup: 20001
+          runAsNonRoot: true
+        containers:
+        - name: api
+          image: nginxinc/nginx-unprivileged:1.27-alpine
+          ports:
+          - containerPort: 8080
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+          - name: tmp
+            mountPath: /tmp
+          - name: cache
+            mountPath: /var/cache/nginx
+        volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: cache
+          emptyDir: {}
+  ```
+  `runAsUser` and `runAsGroup` can also go in the container `securityContext`.
+
+  Check the rollout and test:
+  ```bash
+  kubectl -n checkout rollout status deployment cart-api
+  kubectl -n checkout get pods
+  kubectl -n checkout exec deploy/cart-api -- id
+  kubectl -n checkout exec deploy/cart-api -- grep ' / ' /proc/mounts
+  kubectl -n checkout exec deploy/cart-api -- touch /tmp/test
+  ```
+  `id` must show `uid=20001 gid=20001`. The root mount (`/`) must show `ro`. The `touch` in `/tmp` must work.
+
+  Why: without `runAsGroup` the group of the process does not change to 20001. With a read-only root filesystem nginx can only write to its volumes; an `emptyDir` is writable for any user.

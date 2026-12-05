@@ -1,0 +1,51 @@
+id: 15-apiserver-authz-mode
+requires: heavy
+title: Fix kube-apiserver Authorization and Admission
+weight: 7
+context: ssh controlplane
+description: |
+  After a debug session, the kube-apiserver on `controlplane` allows every request from every authenticated user. For example, ServiceAccount `report-bot` in namespace `team-analytics` can read all Secrets in the cluster.
+
+  1. Change the kube-apiserver so that it authorizes requests with the modes `Node` and `RBAC`, in this order.
+  2. Enable the `NodeRestriction` admission plugin. Keep the other admission plugins.
+
+  After the change, ServiceAccount `team-analytics/report-bot` must not be able to list Secrets. It must still be able to do what its existing RBAC rules allow.
+
+  Make sure the kube-apiserver is running and ready again when you are done.
+hint: "Look at the authorization and admission flags in `/etc/kubernetes/manifests/kube-apiserver.yaml`. Test with `kubectl auth can-i ... --as system:serviceaccount:<namespace>:<name>`."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  ```
+
+  Back up the manifest outside the manifests folder, then edit it:
+  ```bash
+  cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/kube-apiserver.yaml.bak
+  vi /etc/kubernetes/manifests/kube-apiserver.yaml
+  ```
+
+  In the `command:` list, change the authorization flag and add `NodeRestriction` to the end of the existing plugin list:
+  ```yaml
+      - --authorization-mode=Node,RBAC
+      - --enable-admission-plugins=<existing plugins>,NodeRestriction
+  ```
+
+  Wait for the API server (about a minute), then test:
+  ```bash
+  watch crictl ps
+  kubectl get --raw=/readyz; echo
+  kubectl auth can-i list secrets -n team-analytics --as system:serviceaccount:team-analytics:report-bot
+  kubectl auth can-i list secrets -A --as system:serviceaccount:team-analytics:report-bot
+  kubectl auth can-i list pods -n team-analytics --as system:serviceaccount:team-analytics:report-bot
+  ```
+  The two `secrets` lines must say `no`. The `pods` line must say `yes` (Role `pod-reader`).
+
+  Test NodeRestriction with the kubelet identity of `controlplane`. It must not be able to set a restricted label on its own node or change another node:
+  ```bash
+  kubectl --kubeconfig /etc/kubernetes/kubelet.conf label node controlplane node-restriction.kubernetes.io/test=x --dry-run=server
+  kubectl --kubeconfig /etc/kubernetes/kubelet.conf label node node01 test=x --dry-run=server
+  ```
+  Both must fail with `forbidden`.
+
+  Why: `AlwaysAllow` skips all authorization. `Node` authorizes the kubelets and `RBAC` all other users. `NodeRestriction` limits a kubelet to its own Node object and blocks the `node-restriction.kubernetes.io/` labels. kube-controller-manager and kube-scheduler can restart after the API server restart; wait until they are `Running` again.
