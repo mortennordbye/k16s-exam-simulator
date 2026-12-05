@@ -5,15 +5,13 @@ context: ssh controlplane
 description: |
   Namespace `netpol-external` contains pods with label `app=client`.
 
-  1. Create a **default-deny egress** NetworkPolicy named `deny-all-egress` that applies to all pods in `netpol-external` (`policyTypes: [Egress]`, no egress rules)
+  1. Create a NetworkPolicy `deny-all-egress` in namespace `netpol-external`. It denies all egress traffic of all pods in the namespace. It must not affect ingress traffic.
 
-  2. Create a NetworkPolicy named `allow-external-https` in namespace `netpol-external` that:
-     - Applies to pods with label `app=client`
-     - Allows **egress** to CIDR `0.0.0.0/0` on **TCP port 443**
-     - **Blocks** (using `except`) the cloud metadata endpoint `169.254.169.254/32` and the internal range `10.10.0.0/16`
-     - Allows **egress** to namespace `kube-system` on **UDP and TCP port 53** for DNS
+  2. Create a NetworkPolicy `allow-external-https` in namespace `netpol-external` for the pods with label `app=client`. It allows only this egress traffic:
+     - TCP port `443` to `0.0.0.0/0`, except `169.254.169.254/32` (cloud metadata) and `10.10.0.0/16` (internal range)
+     - UDP and TCP port `53` to namespace `kube-system` (DNS)
 
-  3. Save the `allow-external-https` policy YAML to `/opt/cks3-netpol/allow-external-https.yaml`
+  3. Save the YAML of `allow-external-https` to `/opt/cks3-netpol/allow-external-https.yaml`.
 hint: |
   The `ipBlock` for HTTPS egress looks like:
   ```yaml
