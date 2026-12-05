@@ -253,12 +253,41 @@
     }
   });
 
+  // CKS hub: study stopwatch. Separate from the exam timer, no effect on grading.
+  // Kept in localStorage (elapsed ms + start time) so reloads and End Exam keep it.
+  const SW_KEY = 'k16s-stopwatch';
+  let swElapsed = $state(0);    // ms counted before the current run
+  let swStarted = $state(null); // epoch ms when the current run started, null = stopped
+  let swNow     = $state(Date.now());
+  let swInterval = null;
+  let swSecs = $derived(Math.floor((swElapsed + (swStarted ? swNow - swStarted : 0)) / 1000));
+  function swSave() {
+    try { localStorage.setItem(SW_KEY, JSON.stringify({ elapsed: swElapsed, started: swStarted })); } catch {}
+  }
+  function swTick() {
+    clearInterval(swInterval);
+    swNow = Date.now();
+    if (swStarted) swInterval = setInterval(() => { swNow = Date.now(); }, 1000);
+  }
+  function swToggle() {
+    if (swStarted) { swElapsed += Date.now() - swStarted; swStarted = null; }
+    else swStarted = Date.now();
+    swSave(); swTick();
+  }
+  function swReset() { swElapsed = 0; swStarted = null; swSave(); swTick(); }
+
   onMount(() => {
     document.addEventListener('copy', onCopy); // CKS hub
     const saved = Number(localStorage.getItem('k16s-left-pct'));
     if (saved >= 15 && saved <= 60) leftPct = saved;
+    try {
+      const sw = JSON.parse(localStorage.getItem(SW_KEY) || '{}');
+      swElapsed = Number(sw.elapsed) || 0;
+      swStarted = Number(sw.started) || null;
+    } catch {}
+    swTick();
   });
-  onDestroy(() => { clearInterval(timerInterval); stopPoll(); document.removeEventListener('copy', onCopy); });
+  onDestroy(() => { clearInterval(timerInterval); clearInterval(swInterval); stopPoll(); document.removeEventListener('copy', onCopy); });
 
   // ── Actions ────────────────────────────────────────────────────────────────
   async function startExam() {
@@ -474,6 +503,19 @@
           >{i + 1}</button>
         {/each}
       </div>
+
+      <!-- CKS hub: study stopwatch -->
+      <span class="flex items-center gap-1 shrink-0" title="Study stopwatch: counts your study time. Not the exam timer.">
+        <span class="font-mono text-sm {swStarted ? 'text-emerald-300' : 'text-slate-400'}">⏱ {fmt(swSecs)}</span>
+        <button
+          onclick={swToggle}
+          class="px-2 py-1 text-xs rounded border transition-colors {swStarted ? 'bg-amber-900/50 hover:bg-amber-800 text-amber-200 border-amber-800' : 'bg-emerald-900/50 hover:bg-emerald-800 text-emerald-200 border-emerald-800'}"
+        >{swStarted ? 'Stop' : 'Start'}</button>
+        <button
+          onclick={swReset}
+          class="px-2 py-1 text-xs rounded border border-[#5a6280] text-slate-300 hover:bg-[#5a6280] transition-colors"
+        >Reset</button>
+      </span>
 
       <!-- Timer -->
       <span class="font-mono text-sm shrink-0 {timeClass}" title={noLimit ? 'No time limit: stop any time, End exam when done' : 'Time remaining'}>{noLimit ? '--:--' : fmt(timeLeft)}</span>
