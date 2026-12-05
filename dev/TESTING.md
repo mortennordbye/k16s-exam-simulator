@@ -19,7 +19,7 @@ the script goes on). Every kube-apiserver change was reverted from a backup kept
 | b06-static-analysis | 6 | OK | 5/6 fail | OK | 3/6 fail | kubesec 2.15.0 runs on the file and on the live pod. |
 | b07-runtimeclass-gvisor | 5 | OK | 5/5 fail | OK | 4/5 fail (RuntimeClass only) | gVisor works on the controlplane VM (runsc release-20261116, arm64). dmesg shows gVisor. Workers (LXC) have no runsc: pods are pinned to controlplane. |
 | b08-psa-restricted | 5 | OK | 4/5 fail | OK | 3/5 fail (enforce label only) | Pod check evaluates the restricted rules on the running pods. |
-| b09-rbac-serviceaccount | 5 | OK | 5/5 fail | OK | 3/5 fail (Role with delete, no pods rule) | Uses kubectl auth can-i --as. |
+| b09-rbac-serviceaccount | 5 | OK | 5/5 fail | OK | 3/5 fail (Role with delete, no pods rule) | Uses `k16s_can` (RBAC evaluated from the objects, not `kubectl auth can-i`). |
 | b10-secret-volume | 5 | OK | 4/5 fail | OK | 3/5 fail (token file only) | |
 | b11-ingress-tls | 5 | OK | 5/5 fail | OK | 2/5 fail (no tls block, no class) | No ingress controller needed. |
 | b12-immutable-container | 4 | OK | 3/4 fail | OK | 3/4 fail (readOnly without emptyDirs: CrashLoop) | |
@@ -45,6 +45,15 @@ the script goes on). Every kube-apiserver change was reverted from a backup kept
 - Tools: `provision/profiles/cks.sh` installs trivy 0.76.2 (+ DB in /var/lib/trivy), kube-bench 0.16.0,
   bom 0.8.0, kubesec 2.15.0, kube-linter 0.8.3, Falco 0.45.2 (service `falco`, not enabled; tasks start it),
   gVisor 20261116 (runsc + containerd handler `runsc`). Run twice in the VM: second run skips everything.
+- Mock 3 task 15 (`cks-real-3/15-apiserver-authz-mode`) leaves the kube-apiserver with
+  `--authorization-mode=AlwaysAllow` and without NodeRestriction until the candidate solves it. Then every
+  request is allowed and `kubectl auth can-i` says `yes` to everything. Other setups do not undo this (no extra
+  apiserver restarts). The reset is `make rebuild` before the next mock. The RBAC graders (real-1/04, real-2/04,
+  real-3/03, b09) do not use `kubectl auth can-i`: they use `k16s_can` from the grader preamble in
+  `server/grading.go`, which evaluates the Roles, ClusterRoles and bindings itself.
+- Encryption at rest left by Mock 3 task 06 (or a solved real-1/09, b02): the setup of real-1/09 and b02 points
+  the kube-apiserver at `/etc/kubernetes/enc-reset/identity-first.yaml` (identity first, all old keys after it),
+  writes all secrets again as plain text and removes `/etc/kubernetes/enc/encryption.yaml`. One apiserver restart.
 
 ## Mock exam smoke test
 

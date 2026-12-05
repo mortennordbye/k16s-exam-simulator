@@ -47,8 +47,9 @@ exit() {
   if [ "${1:-0}" != "0" ]; then __K16S_FAILS=$((__K16S_FAILS+1)); return 0; fi
   builtin exit 0
 }
-trap 'echo "__K16S__ failed=$__K16S_FAILS"; builtin exit $(( __K16S_FAILS > 0 ? 1 : 0 ))' EXIT
-` + savedMatchesHelper
+__K16S_RBAC_FILE="${TMPDIR:-/tmp}/k16s-rbac.$$.json"
+trap 'rm -f "$__K16S_RBAC_FILE"; echo "__K16S__ failed=$__K16S_FAILS"; builtin exit $(( __K16S_FAILS > 0 ? 1 : 0 ))' EXIT
+` + savedMatchesHelper + rbacCanHelper
 
 // savedMatchesHelper is a shared check for "save the applied manifest to
 // FILE" tasks. Usage in a validate.sh:
@@ -133,6 +134,91 @@ r = sub(a, b, "") or sub(b, a, "")
 if r:
     print("saved file differs from the live object at " + r, file=sys.stderr); sys.exit(1)
 ' "$norm" "$live"
+}
+`
+
+// rbacCanHelper answers "may SUBJECT do VERB on RESOURCE?" from the RBAC
+// objects alone, like the RBAC authorizer does. It does not ask the API
+// server (kubectl auth can-i), so the answer stays right while the API
+// server runs another authorizer (for example --authorization-mode=
+// AlwaysAllow, where can-i says yes to everything). Usage in a validate.sh:
+//   k16s_can SUBJECT VERB RESOURCE NAMESPACE [NAME]
+// SUBJECT is a user name or system:serviceaccount:<ns>:<name> (the same
+// value as --as). RESOURCE is plural[.group][/subresource], for example
+// secrets, deployments.apps or pods/exec. NAMESPACE "" (or -A) asks for
+// cluster-wide access, so only ClusterRoleBindings count. NAME is the
+// resource name (can-i: secrets/NAME). Exit 0 means allowed.
+// The RBAC objects are read once per script run (one kubectl call).
+const rbacCanHelper = `k16s_can() {
+  if [ ! -s "$__K16S_RBAC_FILE" ]; then
+    if ! kubectl get clusterroles,clusterrolebindings,roles,rolebindings -A -o json > "$__K16S_RBAC_FILE.part" 2>/dev/null; then
+      rm -f "$__K16S_RBAC_FILE.part"
+      echo "k16s_can: cannot read the RBAC objects" >&2
+      return 2
+    fi
+    mv -f "$__K16S_RBAC_FILE.part" "$__K16S_RBAC_FILE"
+  fi
+  python3 - "$__K16S_RBAC_FILE" "$@" <<'K16SPY'
+import sys, json
+a = sys.argv[1:] + ["", ""]
+f, user, verb, resource, ns, name = a[:6]
+if ns in ("-A", "*"):
+    ns = ""
+resource, _, sub = resource.partition("/")
+res, _, group = resource.partition(".")
+combined = res + "/" + sub if sub else res
+groups = {"system:authenticated"}
+p = user.split(":")
+if len(p) == 4 and p[:2] == ["system", "serviceaccount"]:
+    groups |= {"system:serviceaccounts", "system:serviceaccounts:" + p[2]}
+items = json.load(open(f)).get("items") or []
+roles, croles = {}, {}
+for o in items:
+    md = o.get("metadata") or {}
+    if o.get("kind") == "Role":
+        roles[(md.get("namespace"), md.get("name"))] = o.get("rules") or []
+    elif o.get("kind") == "ClusterRole":
+        croles[md.get("name")] = o.get("rules") or []
+def subject_ok(s, bns):
+    k = s.get("kind")
+    if k == "User":
+        return s.get("name") == user
+    if k == "Group":
+        return s.get("name") in groups
+    if k == "ServiceAccount":
+        return user == "system:serviceaccount:%s:%s" % (s.get("namespace") or bns, s.get("name"))
+    return False
+def rule_ok(r):
+    if not any(v in ("*", verb) for v in r.get("verbs") or []):
+        return False
+    if not any(g in ("*", group) for g in r.get("apiGroups") or []):
+        return False
+    rr = r.get("resources") or []
+    if not any(x == "*" or x == combined or (sub and x == "*/" + sub) for x in rr):
+        return False
+    names = r.get("resourceNames") or []
+    return not names or name in names
+for b in items:
+    kind = b.get("kind")
+    md = b.get("metadata") or {}
+    if kind == "RoleBinding":
+        if not ns or md.get("namespace") != ns:
+            continue
+    elif kind != "ClusterRoleBinding":
+        continue
+    if not any(subject_ok(s, md.get("namespace")) for s in b.get("subjects") or []):
+        continue
+    ref = b.get("roleRef") or {}
+    if ref.get("kind") == "Role":
+        if kind != "RoleBinding":
+            continue
+        rules = roles.get((md.get("namespace"), ref.get("name")), [])
+    else:
+        rules = croles.get(ref.get("name"), [])
+    if any(rule_ok(r) for r in rules):
+        sys.exit(0)
+sys.exit(1)
+K16SPY
 }
 `
 

@@ -46,4 +46,22 @@ if [[ "$READY" != "yes" ]] || ! echo "$OUT1" | grep -qi 'forbidden' || ! echo "$
   exit 1
 fi
 
+# Guard: the admission plugins that were enabled at setup (recorded without
+# NodeRestriction) must still be enabled: listed in --enable-admission-plugins, or
+# on by default and not in --disable-admission-plugins.
+KEEP=$(cat /var/lib/k16s/tasks/m3-15-plugins 2>/dev/null)
+ON=",$(api_arg enable-admission-plugins),"
+OFF=",$(api_arg disable-admission-plugins),"
+DEF=",CertificateApproval,CertificateSigning,CertificateSubjectRestriction,DefaultIngressClass,DefaultStorageClass,DefaultTolerationSeconds,LimitRanger,MutatingAdmissionWebhook,NamespaceLifecycle,PersistentVolumeClaimResize,PodSecurity,Priority,ResourceQuota,RuntimeClass,ServiceAccount,StorageObjectInUseProtection,TaintNodesByCondition,ValidatingAdmissionPolicy,ValidatingAdmissionWebhook,"
+MISSING=""
+for p in ${KEEP//,/ }; do
+  [[ "$ON" == *",$p,"* ]] && continue
+  [[ "$DEF" == *",$p,"* && "$OFF" != *",$p,"* ]] && continue
+  MISSING="$MISSING $p"
+done
+if [[ -z "$APISERVER_ARGS" || -n "$MISSING" ]]; then
+  echo "FAIL: admission plugins that were enabled before must stay enabled (missing:${MISSING:- kube-apiserver not running})"
+  exit 1
+fi
+
 echo "PASS: kube-apiserver authorizes with Node,RBAC and NodeRestriction is active"

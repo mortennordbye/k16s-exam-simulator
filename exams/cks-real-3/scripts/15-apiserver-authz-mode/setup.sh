@@ -40,6 +40,9 @@ else
 fi
 # Drop NodeRestriction from the plugin list; keep the flag with the other plugins.
 sed -i -E '/--enable-admission-plugins=/{s/,NodeRestriction//; s/NodeRestriction,//; s/=NodeRestriction$/=NamespaceLifecycle/}' "$W"
+# Record the other plugins the candidate must keep (graded by the last check).
+grep -oE -- '--enable-admission-plugins=[^[:space:]"]*' "$W" | head -1 | cut -d= -f2- | tr ',' '\n' |
+  grep -vx NodeRestriction | sed '/^$/d' | paste -sd, - > "$K/m3-15-plugins" || true
 
 if [[ "$(md5sum "$W" | cut -d' ' -f1)" != "$BEFORE" ]]; then
   # Backup outside the manifests folder (kubelet would run a copy inside it).

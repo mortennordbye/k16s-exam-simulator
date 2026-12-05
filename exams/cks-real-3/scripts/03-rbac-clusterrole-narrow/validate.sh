@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 export KUBECONFIG=/etc/kubernetes/admin.conf
 SA=system:serviceaccount:billing:report-exporter
-can() { [[ "$(kubectl auth can-i "$@" 2>/dev/null)" == "yes" ]]; }
+# k16s_can SUBJECT VERB RESOURCE NAMESPACE [NAME] (server preamble) reads the RBAC objects,
+# so the answer does not depend on the API server's authorization mode.
+can() { k16s_can "$@"; }
 
 if ! kubectl -n billing get role stripe-key-reader -o json 2>/dev/null | python3 -c '
 import sys, json
@@ -25,17 +27,17 @@ import sys, json
 b = json.loads(sys.argv[1])
 assert b["roleRef"]["kind"] == "Role" and b["roleRef"]["name"] == "stripe-key-reader"
 assert any(s.get("kind") == "ServiceAccount" and s.get("name") == "report-exporter" and s.get("namespace", "billing") == "billing" for s in b.get("subjects") or [])
-' "$RB" 2>/dev/null || ! can get secrets/stripe-api-key -n billing --as=$SA; then
+' "$RB" 2>/dev/null || ! can $SA get secrets billing stripe-api-key; then
   echo "FAIL: RoleBinding stripe-key-reader must bind Role stripe-key-reader to ServiceAccount report-exporter, which must be able to get secret stripe-api-key"
   exit 1
 fi
 
-if can list secrets -n billing --as=$SA || can watch secrets -n billing --as=$SA || can get secrets/ledger-db-password -n billing --as=$SA || can get secrets/smtp-relay -n billing --as=$SA; then
+if can $SA list secrets billing || can $SA watch secrets billing || can $SA get secrets billing ledger-db-password || can $SA get secrets billing smtp-relay; then
   echo "FAIL: report-exporter can still list, watch or get other secrets in namespace billing"
   exit 1
 fi
 
-if can get secrets -n kube-system --as=$SA || can list secrets -A --as=$SA || can get secrets/stripe-api-key -n default --as=$SA; then
+if can $SA get secrets kube-system || can $SA list secrets '' || can $SA get secrets default stripe-api-key; then
   echo "FAIL: report-exporter can still read secrets outside namespace billing"
   exit 1
 fi
@@ -47,7 +49,7 @@ import sys, json
 r = json.loads(sys.argv[1])["rules"]
 assert len(r) == 1 and r[0].get("apiGroups") == [""] and r[0].get("resources") == ["secrets"]
 assert sorted(r[0].get("verbs") or []) == ["get", "list", "watch"] and not r[0].get("resourceNames")
-' "$CR" 2>/dev/null || ! can list secrets -A --as=audit-bot || ! can watch secrets -n billing --as=audit-bot; then
+' "$CR" 2>/dev/null || ! can audit-bot list secrets '' || ! can audit-bot watch secrets billing; then
   echo "FAIL: ClusterRole secret-reader was changed or user audit-bot lost its cluster-wide read access to secrets"
   exit 1
 fi

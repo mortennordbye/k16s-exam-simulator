@@ -10,7 +10,7 @@ description: |
   - Data that is encrypted with `key1` must stay readable.
   - All existing secrets in namespace `treasury` must be stored in etcd encrypted with `key2`.
 
-  The kube-apiserver must be running and ready when you are done.
+  Keep the configuration file path: the kube-apiserver must use `/etc/kubernetes/enc/encryption.yaml`, and it must be running and ready when you are done.
 hint: "The first key of the first provider encrypts new data; the other keys are only used to decrypt. The kube-apiserver reads the file only at start. A secret is encrypted again only when it is written again."
 solution: |
   ```bash

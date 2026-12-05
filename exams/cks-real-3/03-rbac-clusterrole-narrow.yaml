@@ -43,4 +43,6 @@ solution: |
   kubectl auth can-i list secrets -A --as=audit-bot                       # yes
   ```
 
+  `kubectl auth can-i` asks the authorizer that the API server runs. These answers are only right when that is RBAC (`--authorization-mode` with `RBAC`). The check reads the Roles and bindings, so it does not depend on the authorizer.
+
   Why: a `resourceNames` rule limits access to one object, but it cannot limit `list` or `watch`, so only `get` goes in the Role. Deleting the whole ClusterRoleBinding or editing the ClusterRole would also remove the access of `audit-bot`.

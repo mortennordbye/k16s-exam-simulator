@@ -42,7 +42,7 @@ solution: |
   cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/
   vi /etc/kubernetes/manifests/kube-apiserver.yaml
   ```
-  Add the flag to the `command:` list:
+  Add the flag to the `command:` list (if `--encryption-provider-config` is already there, change its value):
   ```yaml
       - --encryption-provider-config=/etc/kubernetes/enc/encryption.yaml
   ```

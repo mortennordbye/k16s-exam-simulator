@@ -140,9 +140,15 @@ fi
 
 # 2. Other keys were in the file: write every secret again with key1, then remove
 #    the keys that no stored secret uses any more (no restart needed for that).
-if [[ "$EXTRA" == "yes" ]]; then
-  kubectl get secrets -A -o json | kubectl replace -f - >/dev/null 2>&1 || \
-    kubectl get secrets -A -o json | kubectl replace -f - >/dev/null 2>&1 || true
+#    The rewrite is needed (key1 must encrypt the stored data); the key cleanup is
+#    cosmetic, so it is skipped when the time is short (the server allows 120 s).
+if [[ "$EXTRA" == "yes" ]] && (( SECONDS - START < 85 )); then
+  timeout 25 bash -c 'for _ in 1 2; do kubectl get secrets -A -o json | kubectl replace -f - >/dev/null 2>&1 && exit 0; done; exit 1' || \
+    echo "warning: not all secrets were written again with key1" >&2
+elif [[ "$EXTRA" == "yes" ]]; then
+  echo "warning: no time left to write all secrets again with key1" >&2
+fi
+if [[ "$EXTRA" == "yes" ]] && (( SECONDS - START < 75 )); then
   "${ETCD[@]}" get /registry/secrets/ --prefix -w json 2>/dev/null | python3 -c '
 import sys, json, yaml, base64
 C = sys.argv[1]
