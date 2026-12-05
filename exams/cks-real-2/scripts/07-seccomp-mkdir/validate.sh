@@ -16,8 +16,8 @@ if ! python3 -c "
 import json,sys
 with open('$PROFILE_PATH') as f:
   d=json.load(f)
-assert d.get('defaultAction')=='SCMP_ACT_ALLOW', \
-  f'defaultAction must be SCMP_ACT_ALLOW, got {d.get(\"defaultAction\")}'
+assert d.get('defaultAction') in ('SCMP_ACT_ALLOW','SCMP_ACT_LOG'), \
+  f'defaultAction must be SCMP_ACT_ALLOW or SCMP_ACT_LOG, got {d.get(\"defaultAction\")}'
 syscalls=d.get('syscalls',[])
 assert syscalls, 'syscalls array is empty'
 blocked=set()
@@ -28,7 +28,7 @@ assert 'mkdir' in blocked, f'mkdir not in SCMP_ACT_ERRNO syscalls, got {blocked}
 assert 'mkdirat' in blocked, f'mkdirat not in SCMP_ACT_ERRNO syscalls, got {blocked}'
 print('ok')
 " 2>/dev/null | grep -q ok; then
-  echo "FAIL: $PROFILE_PATH has incorrect content — need defaultAction=SCMP_ACT_ALLOW and SCMP_ACT_ERRNO for mkdir+mkdirat"
+  echo "FAIL: $PROFILE_PATH has incorrect content — need defaultAction=SCMP_ACT_ALLOW (or SCMP_ACT_LOG) and SCMP_ACT_ERRNO for mkdir+mkdirat"
   exit 1
 fi
 
@@ -45,18 +45,16 @@ if ! python3 -c "
 import sys,json
 d=json.load(sys.stdin)
 
-# Check at pod level
-pod_sc=d.get('spec',{}).get('securityContext',{})
-pod_sp=pod_sc.get('seccompProfile',{})
-
-# Check at container level
-ctrs=d.get('spec',{}).get('containers',[])
-ctr_sp=next((c.get('securityContext',{}).get('seccompProfile',{}) for c in ctrs), {})
-
-for sp in [pod_sp, ctr_sp]:
-  if sp.get('type')=='Localhost' and sp.get('localhostProfile','')=='profiles/block-mkdir.json':
-    print('ok')
-    sys.exit(0)
+# Every container must run with the profile: its own seccompProfile, or the
+# pod-level one when the container sets none.
+spec=d.get('spec') or {}
+pod_sp=(spec.get('securityContext') or {}).get('seccompProfile') or {}
+ctrs=spec.get('containers') or []
+def eff(c):
+  return (c.get('securityContext') or {}).get('seccompProfile') or pod_sp
+if ctrs and all(eff(c).get('type')=='Localhost' and eff(c).get('localhostProfile','')=='profiles/block-mkdir.json' for c in ctrs):
+  print('ok')
+  sys.exit(0)
 
 sys.exit(1)
 " <<< "$POD_JSON" 2>/dev/null | grep -q ok; then

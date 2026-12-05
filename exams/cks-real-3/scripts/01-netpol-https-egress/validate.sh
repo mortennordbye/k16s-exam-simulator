@@ -63,7 +63,8 @@ NP=$(kubectl get networkpolicy allow-external-https -n netpol-external -o json 2
   exit 1
 }
 
-if [[ "$(echo "$NP" | python3 -c "import sys,json; print(((json.load(sys.stdin)['spec'].get('podSelector') or {}).get('matchLabels') or {}).get('app',''))" 2>/dev/null)" != "client" ]]; then
+# app=client given as matchLabels or as matchExpressions key In [value]
+if ! npy "$NP" 'assert L(app="client") <= req(S.get("podSelector"))'; then
   echo "FAIL: allow-external-https must apply to pods with label app=client"
   exit 1
 fi
@@ -87,19 +88,12 @@ if [[ "$FOUND_HTTPS" != "ok" ]]; then
   exit 1
 fi
 
-FOUND_DNS=$(echo "$NP" | python3 -c "
-import sys, json
-d = json.load(sys.stdin)
-found = set()
-for rule in d['spec'].get('egress', []):
-    if not any(((p.get('namespaceSelector') or {}).get('matchLabels') or {}).get('kubernetes.io/metadata.name') == 'kube-system' for p in rule.get('to', [])):
-        continue
-    for p in rule.get('ports', []):
-        if p.get('port') == 53:
-            found.add(p.get('protocol', 'TCP'))
-print('ok' if {'UDP', 'TCP'} <= found else 'missing')
-")
-if [[ "$FOUND_DNS" != "ok" ]]; then
+if ! npy "$NP" '
+KS = L(**{"kubernetes.io/metadata.name": "kube-system"})
+found = set(p.get("protocol") or "TCP" for r in S.get("egress") or []
+            if any("namespaceSelector" in x and KS <= req(x["namespaceSelector"]) for x in r.get("to") or [])
+            for p in r.get("ports") or [] if p.get("port") == 53)
+assert {"UDP", "TCP"} <= found'; then
   echo "FAIL: no egress rule for UDP and TCP port 53 to namespace kube-system (DNS)"
   exit 1
 fi

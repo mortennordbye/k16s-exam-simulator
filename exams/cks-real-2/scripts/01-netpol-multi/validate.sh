@@ -64,60 +64,33 @@ if [[ -z "$NP" ]]; then
 fi
 
 # Ingress: port 8080 from role=client in zone=dmz
-FOUND_INGRESS=$(echo "$NP" | python3 -c "
-import sys, json
-d = json.load(sys.stdin)
-for rule in d['spec'].get('ingress', []):
-    ports = [p.get('port') for p in rule.get('ports', [])]
-    if 8080 not in ports: continue
-    for peer in rule.get('from', []):
-        ns = peer.get('namespaceSelector', {}).get('matchLabels', {})
-        ps = peer.get('podSelector', {}).get('matchLabels', {})
-        if ns.get('zone') == 'dmz' and ps.get('role') == 'client':
-            print('ok'); sys.exit(0)
-print('missing')
-")
-if [[ "$FOUND_INGRESS" != "ok" ]]; then
+if ! npy "$NP" '
+assert any(8080 in [p.get("port") for p in r.get("ports") or []]
+           and any(L(zone="dmz") <= req(p.get("namespaceSelector")) and L(role="client") <= req(p.get("podSelector"))
+                   for p in r.get("from") or [])
+           for r in S.get("ingress") or [])'; then
   echo "FAIL: no ingress rule for port 8080 from role=client in zone=dmz"
   exit 1
 fi
 
 # Egress: port 3306 to role=db in zone=internal
-FOUND_DB=$(echo "$NP" | python3 -c "
-import sys, json
-d = json.load(sys.stdin)
-for rule in d['spec'].get('egress', []):
-    ports = [p.get('port') for p in rule.get('ports', [])]
-    if 3306 not in ports: continue
-    for peer in rule.get('to', []):
-        ns = peer.get('namespaceSelector', {}).get('matchLabels', {})
-        ps = peer.get('podSelector', {}).get('matchLabels', {})
-        if ns.get('zone') == 'internal' and ps.get('role') == 'db':
-            print('ok'); sys.exit(0)
-print('missing')
-")
-if [[ "$FOUND_DB" != "ok" ]]; then
+if ! npy "$NP" '
+assert any(3306 in [p.get("port") for p in r.get("ports") or []]
+           and any(L(zone="internal") <= req(p.get("namespaceSelector")) and L(role="db") <= req(p.get("podSelector"))
+                   for p in r.get("to") or [])
+           for r in S.get("egress") or [])'; then
   echo "FAIL: no egress rule for port 3306 to role=db in zone=internal"
   exit 1
 fi
 
 # Egress: UDP and TCP 53 to CoreDNS in kube-system
-FOUND_DNS=$(echo "$NP" | python3 -c "
-import sys, json
-d = json.load(sys.stdin)
+if ! npy "$NP" '
 def dns_peer(p):
-    ns = (p.get('namespaceSelector') or {}).get('matchLabels') or {}
-    ps = (p.get('podSelector') or {}).get('matchLabels') or {}
-    return ns.get('kubernetes.io/metadata.name') == 'kube-system' and ps.get('k8s-app') == 'kube-dns'
-found = set()
-for rule in d['spec'].get('egress', []):
-    if not any(dns_peer(p) for p in rule.get('to', [])): continue
-    for p in rule.get('ports', []):
-        if p.get('port') == 53:
-            found.add(p.get('protocol', 'TCP'))
-print('ok' if {'UDP', 'TCP'} <= found else 'missing')
-")
-if [[ "$FOUND_DNS" != "ok" ]]; then
+    return (L(**{"kubernetes.io/metadata.name": "kube-system"}) <= req(p.get("namespaceSelector"))
+            and L(**{"k8s-app": "kube-dns"}) <= req(p.get("podSelector")))
+found = set(p.get("protocol") or "TCP" for r in S.get("egress") or [] if any(dns_peer(x) for x in r.get("to") or [])
+            for p in r.get("ports") or [] if p.get("port") == 53)
+assert {"UDP", "TCP"} <= found'; then
   echo "FAIL: no egress rule for UDP and TCP port 53 to pods k8s-app=kube-dns in namespace kube-system"
   exit 1
 fi

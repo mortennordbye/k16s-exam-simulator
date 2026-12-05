@@ -84,43 +84,24 @@ WORKER_NP=$(kubectl get networkpolicy worker-egress-internal -n netpol-internal 
   echo "FAIL: NetworkPolicy worker-egress-internal not found in netpol-internal"
   exit 1
 }
-WORKER_PS=$(echo "$WORKER_NP" | python3 -c "
-import sys,json; d=json.load(sys.stdin)
-print(d['spec']['podSelector'].get('matchLabels',{}).get('role',''))
-")
-if [[ "$WORKER_PS" != "worker" ]]; then
+# role=worker given as matchLabels or as matchExpressions key In [value]
+if ! npy "$WORKER_NP" 'assert L(role="worker") <= req(S.get("podSelector"))'; then
   echo "FAIL: worker-egress-internal podSelector does not target role=worker"
   exit 1
 fi
 
-FOUND_API=$(echo "$WORKER_NP" | python3 -c "
-import sys,json
-d=json.load(sys.stdin)
-for rule in d['spec'].get('egress',[]):
-    ports=[p.get('port') for p in rule.get('ports',[])]
-    if 7000 in ports:
-        for peer in rule.get('to',[]):
-            if peer.get('podSelector',{}).get('matchLabels',{}).get('role')=='api':
-                print('ok'); sys.exit(0)
-print('missing')
-")
-if [[ "$FOUND_API" != "ok" ]]; then
+if ! npy "$WORKER_NP" '
+assert any(7000 in [p.get("port") for p in r.get("ports") or []]
+           and any(L(role="api") <= req(p.get("podSelector")) for p in r.get("to") or [] if "podSelector" in p)
+           for r in S.get("egress") or [])'; then
   echo "FAIL: no egress rule for role=api on port 7000"
   exit 1
 fi
 
-FOUND_METRICS=$(echo "$WORKER_NP" | python3 -c "
-import sys,json
-d=json.load(sys.stdin)
-for rule in d['spec'].get('egress',[]):
-    ports=[p.get('port') for p in rule.get('ports',[])]
-    if 9100 in ports:
-        for peer in rule.get('to',[]):
-            if peer.get('podSelector',{}).get('matchLabels',{}).get('role')=='metrics':
-                print('ok'); sys.exit(0)
-print('missing')
-")
-if [[ "$FOUND_METRICS" != "ok" ]]; then
+if ! npy "$WORKER_NP" '
+assert any(9100 in [p.get("port") for p in r.get("ports") or []]
+           and any(L(role="metrics") <= req(p.get("podSelector")) for p in r.get("to") or [] if "podSelector" in p)
+           for r in S.get("egress") or [])'; then
   echo "FAIL: no egress rule for role=metrics on port 9100"
   exit 1
 fi
