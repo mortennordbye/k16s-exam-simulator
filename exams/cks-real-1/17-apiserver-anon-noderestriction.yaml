@@ -6,7 +6,7 @@ context: ssh controlplane
 description: |
   A security review found two problems with the kube-apiserver on `controlplane`:
 
-  1. Anonymous requests are accepted on every endpoint. Anonymous requests must be rejected, except on the health endpoints `/livez`, `/readyz` and `/healthz` (the kubelet probes need them). Configure this with an `AuthenticationConfiguration` at `/etc/kubernetes/authn/authn-config.yaml` and pass it to the kube-apiserver with `--authentication-config`.
+  1. Anonymous requests are accepted on every endpoint. Anonymous authentication must only be possible on the health endpoints `/livez`, `/readyz` and `/healthz`. On all other endpoints anonymous requests must be rejected as unauthenticated. Put this configuration in the file `/etc/kubernetes/authn/authn-config.yaml` and make the kube-apiserver use it.
   2. The `NodeRestriction` admission plugin is not enabled. Enable it and keep the other admission plugins.
 
   Make sure the kube-apiserver is running and ready again when you are done.
