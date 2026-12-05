@@ -59,6 +59,12 @@ install -d -o candidate -g candidate -m 700 /home/candidate/.config/sakura
 # GKeyFile parsers (what sakura uses) silently ignore unknown keys rather
 # than erroring, so this was cross-checked against real running output
 # instead of trusted blind.
+#
+# CKS hub: font_size_accelerator=5 (Ctrl+Shift). sakura needs the modifiers to
+# match exactly, and on the US X keymap `plus` is Shift+equal, so with the
+# default Ctrl only, Ctrl+plus from noVNC never matched. Now Ctrl+plus makes
+# the font bigger and Ctrl+Shift+minus (Ctrl+underscore) makes it smaller.
+# Tested with injected keys on the k16s desktop, 2026-12-05.
 cat > /home/candidate/.config/sakura/sakura.conf <<'EOF'
 [sakura]
 last_colorset=1
@@ -66,6 +72,7 @@ colorset1_fore=#D8DEE9
 colorset1_back=#0D0F16
 colorset1_curs=#3B82F6
 font=DejaVu Sans Mono 12
+font_size_accelerator=5
 scroll_lines=10000
 icon_file=/usr/share/pixmaps/terminal-tango.svg
 EOF
