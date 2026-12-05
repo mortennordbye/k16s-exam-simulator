@@ -38,20 +38,12 @@ wait_apiserver_restart() {
   return 0
 }
 
+# Audit flags and volumes from this task, Mock 1/2 audit tasks and drill b01.
 OLD=$(pgrep -xo kube-apiserver || true)
-if [[ "$(strip_apiserver --audit- /etc/kubernetes/audit /var/log/kubernetes/audit)" == "changed" ]]; then
+if [[ "$(strip_apiserver --audit- /etc/kubernetes/audit /var/log/kubernetes/audit /etc/kubernetes/logging /var/log/kube-audit)" == "changed" ]]; then
   wait_apiserver_restart "$OLD"
 fi
 
-kubectl create namespace prod-secure --dry-run=client -o yaml | kubectl apply -f -
-
-mkdir -p /etc/kubernetes/audit /var/log/kubernetes/audit
-rm -f /var/log/kubernetes/audit/audit*.log
-cat > /etc/kubernetes/audit/policy.yaml <<'EOF'
-apiVersion: audit.k8s.io/v1
-kind: Policy
-rules:
-# Add your rules here.
-- level: Metadata
-EOF
-echo "Environment ready: starter policy at /etc/kubernetes/audit/policy.yaml"
+mkdir -p /etc/kubernetes/logging /var/log/kube-audit
+rm -f /etc/kubernetes/logging/audit-policy.yaml /var/log/kube-audit/apiserver*.log
+echo "Environment ready: audit logging is off, no policy at /etc/kubernetes/logging/audit-policy.yaml"
