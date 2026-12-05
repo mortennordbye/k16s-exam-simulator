@@ -3,13 +3,11 @@ title: Harden Kubelet Authentication and Authorization (CIS 4.2.1/4.2.2)
 weight: 5
 context: ssh controlplane
 description: |
-  CIS Benchmarks 4.2.1 and 4.2.2 require that anonymous auth is disabled on the kubelet and that Webhook authorization is used.
+  The kubelet on node `controlplane` fails the CIS Benchmark checks 4.2.1 and 4.2.2.
 
-  1. Edit `/var/lib/kubelet/config.yaml` on the **controlplane** node
-  2. Set `authentication.anonymous.enabled: false`
-  3. Set `authorization.mode: Webhook`
-  4. Restart the kubelet: `systemctl restart kubelet`
-  5. Save the relevant lines to `/opt/cks3-cis/kubelet-auth.txt` (include both the anonymous and mode lines)
+  1. Change the kubelet configuration file `/var/lib/kubelet/config.yaml` so that anonymous authentication is disabled and the authorization mode is `Webhook`.
+  2. The running kubelet must use these settings.
+  3. Save the two lines of `/var/lib/kubelet/config.yaml` that set these values to `/opt/cks3-cis/kubelet-auth.txt`.
 hint: |
   The config file uses YAML. Search for the `authentication:` and `authorization:` blocks.
   After editing, save the lines:

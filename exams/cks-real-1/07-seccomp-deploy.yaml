@@ -3,10 +3,11 @@ title: Enable RuntimeDefault Seccomp on a Deployment
 weight: 3
 context: ssh controlplane
 description: |
-  A Deployment named `seccomp-app` exists in namespace `seccomp-apps`. Its pods run on node `controlplane`. It currently has no seccomp profile configured.
+  Deployment `seccomp-app` in namespace `seccomp-apps` runs without a seccomp profile. Its pods run on node `controlplane`.
 
-  1. **Patch** the Deployment to apply `RuntimeDefault` seccomp at the **pod level**.
-  2. Wait for the rollout to complete.
+  Change Deployment `seccomp-app` so that its pods use the seccomp profile `RuntimeDefault`, set at pod level.
+
+  All pods of `seccomp-app` must be updated and ready.
 hint: "Add `spec.template.spec.securityContext.seccompProfile.type: RuntimeDefault` to the deployment. Use `kubectl patch`, `kubectl edit`, or a strategic merge patch."
 solution: |
   `ssh controlplane`, then `sudo -i`

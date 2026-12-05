@@ -8,12 +8,12 @@ description: |
 
   Upgrade the cluster to the latest v1.37 patch release:
 
-  1. Change the package repository on `cilium-cp` from v1.36 to v1.37. The file is `/etc/apt/sources.list.d/kubernetes.list`.
-  2. Upgrade `kubeadm` and upgrade the control plane with it.
-  3. Drain node `cilium-cp`. Upgrade `kubelet` and `kubectl` to the same version, restart the kubelet and uncordon the node.
-  4. Save the output of `kubectl get nodes` to `/opt/cks-upgrade/nodes.txt` on `cilium-cp`.
+  - The package repository in `/etc/apt/sources.list.d/kubernetes.list` on `cilium-cp` must point to v1.37, not to v1.36.
+  - The control plane, `kubeadm`, `kubelet` and `kubectl` on `cilium-cp` must all have this version.
+  - Drain node `cilium-cp` before you upgrade the kubelet. After the upgrade the node must be Ready and schedulable, and CoreDNS must be ready.
+  - The packages `kubeadm`, `kubelet` and `kubectl` must stay on hold.
 
-  Keep the packages `kubeadm`, `kubelet` and `kubectl` on hold after the upgrade.
+  Save the output of `kubectl get nodes` after the upgrade to `/opt/cks-upgrade/nodes.txt` on `cilium-cp`.
 hint: "Follow the kubernetes.io page \"Upgrading kubeadm clusters\": `apt-mark unhold kubeadm`, `apt-get install kubeadm='1.37.x-*'`, `kubeadm upgrade plan`, `kubeadm upgrade apply v1.37.x`, then `kubectl drain cilium-cp --ignore-daemonsets`, upgrade kubelet and kubectl, `systemctl daemon-reload && systemctl restart kubelet`, `kubectl uncordon cilium-cp`."
 solution: |
   ```bash

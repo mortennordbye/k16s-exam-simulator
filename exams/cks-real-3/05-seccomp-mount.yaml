@@ -3,17 +3,13 @@ title: Block Mount Syscalls via Seccomp on a Deployment
 weight: 6
 context: ssh controlplane
 description: |
-  Deployment `mount-block` exists in namespace `seccomp-mount` without a seccomp profile.
+  Deployment `mount-block` in namespace `seccomp-mount` runs without a seccomp profile.
 
-  1. Create a seccomp profile at `/var/lib/kubelet/seccomp/profiles/block-mount.json`:
-     - `defaultAction`: `SCMP_ACT_ALLOW`
-     - Block syscalls `mount` and `umount2` with action `SCMP_ACT_ERRNO`
+  1. Create the seccomp profile `/var/lib/kubelet/seccomp/profiles/block-mount.json`. It allows all syscalls, except `mount` and `umount2`: these must return an error.
 
-  2. Patch Deployment `mount-block` to apply this profile at the pod level:
-     - `securityContext.seccompProfile.type: Localhost`
-     - `securityContext.seccompProfile.localhostProfile: profiles/block-mount.json`
+  2. Change Deployment `mount-block` so that its pods use this profile, set at pod level.
 
-  3. Wait for the rollout to complete (`kubectl rollout status`)
+  All pods of `mount-block` must be updated and ready.
 hint: "Use `kubectl patch deployment mount-block -n seccomp-mount --type=merge` with the seccompProfile JSON, or edit the deployment directly. The Deployment pods pin to `nodeName: controlplane` where the profile lives."
 solution: |
   ```bash
