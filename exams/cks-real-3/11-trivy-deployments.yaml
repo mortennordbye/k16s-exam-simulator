@@ -1,0 +1,41 @@
+id: 11-trivy-deployments
+requires: heavy
+title: Stop Deployments with Critical Image Vulnerabilities
+weight: 8
+context: ssh controlplane
+description: |
+  Namespace `marketplace` runs several deployments.
+
+  Use `trivy` (installed on `controlplane`) to scan every image that the deployments in namespace `marketplace` use.
+
+  1. Scale every deployment that uses an image with one or more vulnerabilities of severity `CRITICAL` to `0` replicas.
+  2. Write the names of these deployments to `/opt/cks-trivy/critical-deployments.txt`, one name per line, sorted alphabetically.
+
+  Do not delete any deployment, do not change any image, and do not change the other deployments.
+hint: "`trivy image --severity CRITICAL <image>` prints only critical findings. The vulnerability DB is already downloaded. A deployment can have more than one container."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  List the deployments with all their images:
+  ```bash
+  kubectl -n marketplace get deployments -o custom-columns='NAME:.metadata.name,IMAGES:.spec.template.spec.containers[*].image'
+  ```
+
+  Scan each image for critical findings only. Look at the `Total:` line of each scan:
+  ```bash
+  trivy image -q --severity CRITICAL nginx:1.14.0
+  trivy image -q --severity CRITICAL busybox:1.37
+  trivy image -q --severity CRITICAL redis:5.0.0
+  trivy image -q --severity CRITICAL httpd:2.4.39
+  trivy image -q --severity CRITICAL registry.k8s.io/pause:3.10
+  ```
+
+  `nginx:1.14.0`, `redis:5.0.0` and `httpd:2.4.39` have CRITICAL findings. `checkout` runs `busybox:1.37` and also `redis:5.0.0` in its second container, so it counts too:
+  ```bash
+  kubectl -n marketplace scale deployment gateway checkout catalog-ui --replicas=0
+  printf 'catalog-ui\ncheckout\ngateway\n' > /opt/cks-trivy/critical-deployments.txt
+  kubectl -n marketplace get deployments
+  ```
+  `ledger` and `reports` stay at 1 replica.
+
+  Why: always use `--severity CRITICAL`, and scan every container of a deployment, not only the first one.
