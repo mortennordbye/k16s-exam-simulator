@@ -97,3 +97,21 @@ export function manifestsFor(id = '') {
   }
   return out;
 }
+
+// CKS hub: Quick Reference box. Generic links only: the start page of each
+// allowed doc site the task needs, never the exact page (plan 06). The real
+// exam box "may include links to the official Kubernetes documentation or
+// other resources"; its exact content is not public.
+const quickRefSites = [
+  [/falco/, 'https://falco.org/docs/'],
+  [/encryption-at-rest|etcd/, 'https://etcd.io/docs/'],
+  [/cilium/, 'https://docs.cilium.io/'],
+  [/istio|mtls/, 'https://istio.io/latest/docs/'],
+  [/sbom|bom/, 'https://kubernetes-sigs.github.io/bom/cli-reference/'],
+  [/ingress/, 'https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/'],
+];
+
+export function quickRefFor(id = '') {
+  const key = id.toLowerCase();
+  return ['https://kubernetes.io/docs/', ...quickRefSites.filter(([re]) => re.test(key)).map(([, url]) => url)];
+}

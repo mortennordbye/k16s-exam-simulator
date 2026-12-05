@@ -27,6 +27,12 @@ type Progress struct {
 	Output       string     `json:"output,omitempty"`
 	ChecksPassed int        `json:"checks_passed"`
 	ChecksTotal  int        `json:"checks_total"`
+	// CKS hub: Check Answer press log. Presses counts every press; First* is
+	// the result of the first press (what the real exam would have graded).
+	Presses     int    `json:"presses"`
+	FirstStatus string `json:"first_status,omitempty"`
+	FirstPassed int    `json:"first_passed"`
+	FirstTotal  int    `json:"first_total"`
 }
 
 func mustOpenDB(path string) *sql.DB {
@@ -67,6 +73,8 @@ func mustOpenDB(path string) *sql.DB {
 		`ALTER TABLE sessions ADD COLUMN graded_at INTEGER`,
 		`ALTER TABLE progress ADD COLUMN checks_passed INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE progress ADD COLUMN checks_total INTEGER NOT NULL DEFAULT 0`,
+		`CREATE TABLE IF NOT EXISTS checks (session_id TEXT NOT NULL, question_id TEXT NOT NULL, checked_at INTEGER NOT NULL, status TEXT NOT NULL, checks_passed INTEGER NOT NULL, checks_total INTEGER NOT NULL)`,
+		`CREATE INDEX IF NOT EXISTS checks_session ON checks (session_id, question_id, checked_at)`,
 		`CREATE TABLE IF NOT EXISTS baseline (session_id TEXT NOT NULL, question_id TEXT NOT NULL, sites TEXT NOT NULL, PRIMARY KEY (session_id, question_id))`,
 	} {
 		db.Exec(stmt)
@@ -166,7 +174,44 @@ func getProgress(db *sql.DB, sessionID string) (map[string]Progress, error) {
 		}
 		result[qid] = p
 	}
-	return result, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return result, addPresses(db, sessionID, result)
+}
+
+// addPresses fills Presses and the first-press result from the checks log.
+func addPresses(db *sql.DB, sessionID string, result map[string]Progress) error {
+	rows, err := db.Query(
+		`SELECT question_id, status, checks_passed, checks_total FROM checks WHERE session_id = ? ORDER BY checked_at, rowid`, sessionID,
+	)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var qid, status string
+		var passed, total int
+		if err := rows.Scan(&qid, &status, &passed, &total); err != nil {
+			return err
+		}
+		p := result[qid]
+		if p.Presses == 0 {
+			p.FirstStatus, p.FirstPassed, p.FirstTotal = status, passed, total
+		}
+		p.Presses++
+		result[qid] = p
+	}
+	return rows.Err()
+}
+
+// logCheck saves one Check Answer press.
+func logCheck(db *sql.DB, sessionID, questionID, status string, passed, total int) error {
+	_, err := db.Exec(
+		`INSERT INTO checks (session_id, question_id, checked_at, status, checks_passed, checks_total) VALUES (?, ?, ?, ?, ?, ?)`,
+		sessionID, questionID, time.Now().Unix(), status, passed, total,
+	)
+	return err
 }
 
 func upsertProgress(db *sql.DB, sessionID, questionID, status, output string) error {

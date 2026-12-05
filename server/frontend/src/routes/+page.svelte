@@ -1,7 +1,7 @@
 <script>
   import { onMount, onDestroy } from 'svelte';
   import { api } from '$lib/api.js';
-  import { guideFor, renderGuide, manifestsFor } from '$lib/guide.js'; // CKS hub
+  import { guideFor, renderGuide, manifestsFor, quickRefFor } from '$lib/guide.js'; // CKS hub
 
   // ── State ──────────────────────────────────────────────────────────────────
   let view       = $state('loading'); // loading | home | exam | results
@@ -131,6 +131,17 @@
   }
   let score = $derived(Math.round(scorableQuestions.reduce((acc, q) => acc + pointsFor(q), 0) * 10) / 10);
   let totalPoints = $derived(scorableQuestions.reduce((acc, q) => acc + q.weight, 0));
+  // CKS hub: first-press score = what the real exam would grade (one try).
+  function firstPointsFor(q) {
+    const p = progress[q.id];
+    if (!p?.presses) return 0;
+    if (p.first_status === 'passed') return q.weight;
+    if (p.first_total > 0) return (q.weight * p.first_passed) / p.first_total;
+    return 0;
+  }
+  let firstScore = $derived(Math.round(scorableQuestions.reduce((acc, q) => acc + firstPointsFor(q), 0) * 10) / 10);
+  let firstPct = $derived(Math.round((firstScore / (totalPoints || 1)) * 100));
+  let anyPresses = $derived(Object.values(progress).some(p => p?.presses > 0));
 
   // CKS hub: CKS only. Real exam mocks (cks-real-*) and topic drills (cks, cks2, cks3).
   let ckaProfiles = $derived([]);
@@ -504,6 +515,12 @@
         {/each}
       </div>
 
+      <!-- CKS hub: first-press score (practice mode) -->
+      {#if !isExam && anyPresses}
+        <span class="font-mono text-sm shrink-0 {firstPct >= 67 ? 'text-green-400' : 'text-red-400'}"
+          title="First-press score: each task counts only its first Check Answer, like the real exam. Pass mark 67%.">1st {firstScore}/{totalPoints} · {firstPct}%</span>
+      {/if}
+
       <!-- CKS hub: study stopwatch -->
       <span class="flex items-center gap-1 shrink-0" title="Study stopwatch: counts your study time. Not the exam timer.">
         <span class="font-mono text-sm {swStarted ? 'text-emerald-300' : 'text-slate-400'}">⏱ {fmt(swSecs)}</span>
@@ -577,6 +594,14 @@
 
             <div role="presentation" onclick={copyClick} class="[&_code]:cursor-pointer [&_code:hover]:ring-1 [&_code:hover]:ring-[#3b82f6] text-sm text-slate-300 leading-relaxed space-y-1 [&_ul]:list-disc [&_ul]:pl-5 [&_li]:my-0.5 [&_p]:my-1 [&_strong]:text-slate-200">
               {@html md(currentQuestion.description)}
+            </div>
+
+            <!-- CKS hub: Quick Reference (both modes, generic links only) -->
+            <div class="border border-[#5a6280] rounded p-3 text-sm">
+              <div class="text-slate-300 font-medium mb-1">Quick Reference</div>
+              {#each quickRefFor(currentQuestion.id) as url}
+                <div><a href={url} target="_blank" rel="noopener" class="text-[#3b82f6] underline break-all">{url}</a></div>
+              {/each}
             </div>
 
             {#if currentQuestion.hint && !isExam}
@@ -756,6 +781,9 @@
         <span class="{pct >= 67 ? 'text-green-400' : 'text-red-400'}">{pct}%</span>
       </div>
       <div class="text-slate-300 text-sm mb-1">{pct >= 67 ? 'PASS' : 'FAIL'} (pass mark 67%) · {score} of {totalPoints} points</div>
+      {#if !session?.exam_mode && anyPresses}
+        <div class="text-sm mb-1 {firstPct >= 67 ? 'text-green-400' : 'text-red-400'}">First press: {firstPct}% {firstPct >= 67 ? 'PASS' : 'FAIL'} · {firstScore} of {totalPoints} points</div>
+      {/if}
       <div class="text-slate-500 text-xs">
         {session?.profile ? examLabel(session.profile) : ''} · {session?.exam_mode ? 'Real exam mode' : 'Practice mode'}
       </div>
@@ -777,8 +805,11 @@
           <div class="flex-1 min-w-0">
             <div class="text-sm text-slate-300">{q.title}</div>
             <div class="text-xs text-slate-500 mt-0.5">
-              {unavailable ? 'Unavailable in lightweight mode — excluded from scoring' : `Weight ${weightPct(q)}%` + (p?.checks_total ? ` · ${p.checks_passed}/${p.checks_total} checks` : '')}
+              {unavailable ? 'Unavailable in lightweight mode — excluded from scoring' : `Weight ${weightPct(q)}%` + (p?.checks_total ? ` · ${p.checks_passed}/${p.checks_total} checks` : '') + (p?.presses ? ` · ${p.presses} ${p.presses === 1 ? 'press' : 'presses'}` : '')}
             </div>
+            {#if p?.presses > 1}
+              <div class="text-xs text-slate-500">1st press {p.first_status === 'passed' ? 'passed' : `${p.first_passed}/${p.first_total} checks`}</div>
+            {/if}
             {#if session?.graded_at && p?.checks_total}
               {@const per = q.weight / p.checks_total}
               {@const fails = (p.output || '').split('\n').filter(l => l.trim().startsWith('FAIL:')).map(l => l.trim().slice(5).trim())}

@@ -256,6 +256,9 @@ func handleCheck(db *sql.DB, questions map[string][]Question, examDir string, mo
 		if dbErr := upsertProgressScore(db, session.ID, id, statusFor(res), res.Output, res.Checks, res.Total); dbErr != nil {
 			log.Printf("upsertProgress: %v", dbErr)
 		}
+		if dbErr := logCheck(db, session.ID, id, statusFor(res), res.Checks, res.Total); dbErr != nil {
+			log.Printf("logCheck: %v", dbErr)
+		}
 		writeJSON(w, res)
 	}
 }
