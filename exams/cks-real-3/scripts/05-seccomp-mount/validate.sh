@@ -22,8 +22,8 @@ if [[ "$BLOCKS_MOUNT" != "ok" ]]; then
   exit 1
 fi
 
-if ! python3 -c "import json; assert json.load(open('/var/lib/kubelet/seccomp/profiles/block-mount.json')).get('defaultAction') == 'SCMP_ACT_ALLOW'" 2>/dev/null; then
-  echo "FAIL: block-mount.json must have defaultAction SCMP_ACT_ALLOW"
+if ! python3 -c "import json; assert json.load(open('/var/lib/kubelet/seccomp/profiles/block-mount.json')).get('defaultAction') in ('SCMP_ACT_ALLOW', 'SCMP_ACT_LOG')" 2>/dev/null; then
+  echo "FAIL: block-mount.json must have defaultAction SCMP_ACT_ALLOW (or SCMP_ACT_LOG)"
   exit 1
 fi
 

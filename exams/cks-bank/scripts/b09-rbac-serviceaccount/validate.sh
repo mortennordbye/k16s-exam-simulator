@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 export KUBECONFIG=/etc/kubernetes/admin.conf
 SA=system:serviceaccount:ci:deployer
-can() { [[ "$(kubectl auth can-i "$@" --as=$SA 2>/dev/null)" == "yes" ]]; }
+# k16s_can SUBJECT VERB RESOURCE NAMESPACE [NAME] (server preamble) reads the RBAC objects,
+# so the answer does not depend on the API server's authorization mode.
+can() { k16s_can "$SA" "$@"; }
 
-if kubectl get clusterrolebindings -o jsonpath='{range .items[*]}{range .subjects[*]}{.kind}/{.namespace}/{.name}{"\n"}{end}{end}' 2>/dev/null | grep -qx 'ServiceAccount/ci/deployer' || can '*' '*' -A; then
+if kubectl get clusterrolebindings -o jsonpath='{range .items[*]}{range .subjects[*]}{.kind}/{.namespace}/{.name}{"\n"}{end}{end}' 2>/dev/null | grep -qx 'ServiceAccount/ci/deployer' || can '*' '*' ''; then
   echo "FAIL: ServiceAccount ci/deployer is still a subject of a ClusterRoleBinding or still has cluster-admin access"
   exit 1
 fi
@@ -13,12 +15,12 @@ if [[ "$(kubectl -n ci get rolebinding deployer-rb -o jsonpath='{.roleRef.kind}/
   exit 1
 fi
 
-if ! { can create deployments.apps -n ci && can patch deployments.apps -n ci && can watch deployments.apps -n ci && ! can delete deployments.apps -n ci; }; then
+if ! { can create deployments.apps ci && can patch deployments.apps ci && can watch deployments.apps ci && ! can delete deployments.apps ci; }; then
   echo "FAIL: deployer must get, list, watch, create, update and patch deployments in ci, but not delete them"
   exit 1
 fi
 
-if ! { can list pods -n ci && ! can create pods -n ci && ! can get secrets -n ci && ! can list deployments.apps -n default; }; then
+if ! { can list pods ci && ! can create pods ci && ! can get secrets ci && ! can list deployments.apps default; }; then
   echo "FAIL: deployer must only get and list pods in ci, with no access to secrets or other namespaces"
   exit 1
 fi

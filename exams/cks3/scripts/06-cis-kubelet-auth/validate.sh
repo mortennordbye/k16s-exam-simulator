@@ -47,12 +47,71 @@ if [[ "$LIVE_AUTH" != "ok" ]]; then
   exit 1
 fi
 
-if ! grep -qE 'enabled"?:[[:space:]]*false' /opt/cks3-cis/kubelet-auth.txt 2>/dev/null; then
+# The saved lines may use any YAML form: block (anonymous: / enabled: false),
+# flow (anonymous: {enabled: false}), quoted values, a copy of the whole file
+# or a grep -A fragment. Prints "anon" and/or "mode" for each setting found.
+read -r -d '' SAVED_PY <<'EOF' || true
+import re, sys
+KEY = r"""\s*["']?([\w.-]+)["']?\s*:"""
+try:
+    import yaml
+    def load(s):
+        try:
+            return yaml.safe_load(s)
+        except Exception:
+            return None
+except ImportError:
+    def load(s):
+        m = re.fullmatch(KEY + r"\s*(.*?)\s*", s)
+        if not m:
+            return None
+        k, v = m.group(1), m.group(2)
+        f = re.fullmatch(r"""\{\s*["']?enabled["']?\s*:\s*["']?(\w+)["']?\s*\}""", v)
+        if f:
+            return {k: {"enabled": False if f.group(1).lower() == "false" else f.group(1)}}
+        v = v.strip("\"'")
+        return {k: False if v.lower() == "false" else v}
+text = open(sys.argv[1]).read()
+lines = text.splitlines()
+found = set()
+def walk(o, parent):
+    if not isinstance(o, dict):
+        return
+    for k, v in o.items():
+        if k == "anonymous" and isinstance(v, dict) and v.get("enabled") is False:
+            found.add("anon")
+        if k == "enabled" and v is False and parent in (None, "anonymous"):
+            found.add("anon")
+        if k == "mode" and v == "Webhook" and parent in (None, "authorization"):
+            found.add("mode")
+        walk(v, k)
+# The whole file (a full config or a valid YAML part) ...
+walk(load(text), None)
+# ... and each line alone, with the key of the nearest less indented line above as parent.
+def ind(l):
+    return len(l) - len(l.lstrip())
+def skip(t):
+    return not t or t.startswith("#") or t in ("--", "---")
+for i, l in enumerate(lines):
+    if skip(l.strip()):
+        continue
+    parent = None
+    for p in reversed(lines[:i]):
+        if not skip(p.strip()) and ind(p) < ind(l):
+            m = re.match(KEY, p)
+            parent = m.group(1) if m else None
+            break
+    walk(load(l.strip()), parent)
+print(" ".join(sorted(found)))
+EOF
+SAVED=$(python3 -c "$SAVED_PY" /opt/cks3-cis/kubelet-auth.txt 2>/dev/null)
+
+if [[ " $SAVED " != *" anon "* ]]; then
   echo "FAIL: kubelet-auth.txt does not contain the line enabled: false (anonymous)"
   exit 1
 fi
 
-if ! grep -qE 'mode"?:[[:space:]]*"?Webhook' /opt/cks3-cis/kubelet-auth.txt 2>/dev/null; then
+if [[ " $SAVED " != *" mode "* ]]; then
   echo "FAIL: kubelet-auth.txt does not contain the line mode: Webhook"
   exit 1
 fi

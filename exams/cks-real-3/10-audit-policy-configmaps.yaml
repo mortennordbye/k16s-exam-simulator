@@ -1,0 +1,103 @@
+id: 10-audit-policy-configmaps
+requires: heavy
+title: Audit ConfigMaps and Exec Sessions
+weight: 6
+context: ssh controlplane
+description: |
+  The kube-apiserver runs as a static pod on `controlplane`. Audit logging is not enabled.
+
+  Create the audit policy `/etc/kubernetes/logging/audit-policy.yaml`:
+
+  - Nothing is logged in the `RequestReceived` stage.
+  - Requests on `configmaps` in namespace `kube-system` are logged at level `Request`.
+  - Exec requests into pods (any namespace) are logged at level `Metadata`. Other requests on pods are not logged.
+  - Requests on `events` are not logged.
+  - All other requests are not logged.
+
+  Configure the kube-apiserver to:
+
+  - use this policy
+  - write the audit log to `/var/log/kube-audit/apiserver.log`
+  - keep at most `3` old log files, for at most `7` days
+  - rotate the log file when it reaches `50` MB
+
+  Make sure the kube-apiserver is running again when you are done.
+hint: "Rules match in order and the first match wins. A subresource is written as `pods/exec`. The kube-apiserver container needs hostPath volumes for the policy and for the log directory, and the log volume must be writable."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  ```
+
+  Write the policy:
+  ```bash
+  mkdir -p /etc/kubernetes/logging
+  vi /etc/kubernetes/logging/audit-policy.yaml
+  ```
+  ```yaml
+  apiVersion: audit.k8s.io/v1
+  kind: Policy
+  omitStages:
+  - RequestReceived
+  rules:
+  - level: None
+    resources:
+    - group: ""
+      resources: ["events"]
+  - level: Request
+    namespaces: ["kube-system"]
+    resources:
+    - group: ""
+      resources: ["configmaps"]
+  - level: Metadata
+    resources:
+    - group: ""
+      resources: ["pods/exec"]
+  - level: None
+  ```
+
+  Back up the kube-apiserver manifest, then edit it:
+  ```bash
+  cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/kube-apiserver.yaml.bak
+  vi /etc/kubernetes/manifests/kube-apiserver.yaml
+  ```
+
+  Add the flags to the `command:` list:
+  ```yaml
+      - --audit-policy-file=/etc/kubernetes/logging/audit-policy.yaml
+      - --audit-log-path=/var/log/kube-audit/apiserver.log
+      - --audit-log-maxbackup=3
+      - --audit-log-maxage=7
+      - --audit-log-maxsize=50
+  ```
+
+  Add the mounts under `volumeMounts:`:
+  ```yaml
+      - mountPath: /etc/kubernetes/logging
+        name: audit-policy
+        readOnly: true
+      - mountPath: /var/log/kube-audit
+        name: audit-log
+  ```
+
+  Add the volumes under `volumes:`:
+  ```yaml
+    - hostPath:
+        path: /etc/kubernetes/logging
+        type: DirectoryOrCreate
+      name: audit-policy
+    - hostPath:
+        path: /var/log/kube-audit
+        type: DirectoryOrCreate
+      name: audit-log
+  ```
+
+  Wait for the API server, then test:
+  ```bash
+  watch crictl ps
+  kubectl -n kube-system get configmaps
+  kubectl -n kube-system exec $(kubectl -n kube-system get pod -l k8s-app=kube-dns -o name | head -1) -- /coredns -version
+  tail -n 3 /var/log/kube-audit/apiserver.log
+  ```
+
+  Why: `resources: ["pods"]` does not match the `exec` subresource, you must name `pods/exec`. Without a `namespaces` list the configmaps rule would also log configmaps of every other namespace.

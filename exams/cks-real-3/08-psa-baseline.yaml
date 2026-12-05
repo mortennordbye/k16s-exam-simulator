@@ -1,0 +1,63 @@
+id: 08-psa-baseline
+title: Enforce the Baseline Pod Security Standard
+weight: 7
+context: ssh controlplane
+description: |
+  Namespace `telemetry` runs deployment `node-agent` and some bare pods.
+
+  1. Configure namespace `telemetry` so that Pod Security Admission **enforces** the `baseline` standard, and **warns** and **audits** against the `restricted` standard. Pin all three modes to version `v1.37`.
+  2. Change deployment `node-agent` so that its pods are allowed by the `baseline` standard and all `2` replicas run. Keep the image.
+  3. Delete every bare pod in the namespace that breaks the `baseline` standard. Do not delete the other pods.
+hint: "Labels: `pod-security.kubernetes.io/<mode>=<level>` and `pod-security.kubernetes.io/<mode>-version=<version>`. Baseline blocks host namespaces, privileged containers and hostPath volumes. `kubectl label` prints a warning for each running pod that breaks the enforced level."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Label the namespace. The output warns about the pods that break `baseline` today:
+  ```bash
+  kubectl label namespace telemetry --overwrite \
+    pod-security.kubernetes.io/enforce=baseline \
+    pod-security.kubernetes.io/enforce-version=v1.37 \
+    pod-security.kubernetes.io/warn=restricted \
+    pod-security.kubernetes.io/warn-version=v1.37 \
+    pod-security.kubernetes.io/audit=restricted \
+    pod-security.kubernetes.io/audit-version=v1.37
+  ```
+
+  Look at the deployment:
+  ```bash
+  kubectl -n telemetry get deployment node-agent -o yaml
+  ```
+  It uses `hostNetwork`, `hostPID`, a `privileged` container and a `hostPath` volume. Baseline forbids all four.
+  `kubectl -n telemetry edit deployment node-agent` and change the pod template:
+  ```yaml
+      spec:
+        containers:
+        - name: agent
+          image: busybox:1.37
+          command: ["sh", "-c", "while true; do ls /host/logs >/dev/null; sleep 30; done"]
+          volumeMounts:
+          - name: logs
+            mountPath: /host/logs
+        volumes:
+        - name: logs
+          emptyDir: {}
+  ```
+  Remove `hostNetwork: true`, `hostPID: true` and the `securityContext` with `privileged: true`. The hostPath volume becomes an `emptyDir` (or remove the volume and the mount).
+
+  Wait for the rollout. The new pods replace the old ones:
+  ```bash
+  kubectl -n telemetry rollout status deployment node-agent
+  ```
+
+  Find the bare pods and check them:
+  ```bash
+  kubectl -n telemetry get pods
+  kubectl -n telemetry get pod debug-shell -o yaml | grep -n -A2 securityContext
+  ```
+  `debug-shell` runs `privileged`: delete it. `log-shipper` breaks only `restricted` (the warn level): it stays.
+  ```bash
+  kubectl -n telemetry delete pod debug-shell
+  kubectl -n telemetry get pods
+  ```
+
+  Why: Pod Security Admission checks a pod only when it is created. Pods that run already stay after the label change, so you must replace or delete them.

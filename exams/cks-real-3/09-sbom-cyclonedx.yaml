@@ -1,0 +1,45 @@
+id: 09-sbom-cyclonedx
+requires: heavy
+title: Generate a CycloneDX SBOM and Act on an SBOM Inventory
+weight: 9
+context: ssh controlplane
+description: |
+  The tools `trivy` and `bom` are installed on `controlplane`.
+
+  1. Generate an SBOM of image `redis:5.0.0` in **CycloneDX JSON** format and save it to `/opt/cks-cdx/redis.cdx.json`.
+  2. Folder `/opt/cks-cdx/inventory/` holds one SBOM for each image that the deployments in namespace `catalog` use. Every image that contains the package `libcrypto3` in version `3.1.4-r5` must stop running: scale each deployment that uses such an image to `0` replicas.
+
+  Do not delete any deployment. Do not change the other deployments.
+hint: "`bom` writes only SPDX. trivy writes CycloneDX with `--format cyclonedx`. In a CycloneDX file, the image name is in `.metadata.component.name` and the packages are in `.components[]` with `name` and `version`."
+solution: |
+  `ssh controlplane`, then `sudo -i`
+
+  Generate the CycloneDX SBOM with trivy:
+  ```bash
+  trivy image --format cyclonedx --output /opt/cks-cdx/redis.cdx.json redis:5.0.0
+  head -n 5 /opt/cks-cdx/redis.cdx.json
+  ```
+
+  Find the SBOMs that contain `libcrypto3` in version `3.1.4-r5`, and the image each SBOM is for:
+  ```bash
+  cd /opt/cks-cdx/inventory
+  grep -l 'libcrypto3@3.1.4-r5' *.json
+  grep -A3 '"type": "container"' sbom-b.json sbom-d.json | grep '"name"'
+  ```
+  The package URL `pkg:apk/alpine/libcrypto3@3.1.4-r5` holds name and version together. A check with Python works too:
+  ```bash
+  for f in *.json; do python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(sys.argv[1], d["metadata"]["component"]["name"], [c["version"] for c in d["components"] if c["name"]=="libcrypto3"])' $f; done
+  ```
+  Two images match: `alpine:3.18.6` (`sbom-b.json`) and `alpine:3.19.1` (`sbom-d.json`).
+
+  Find the deployments that use them:
+  ```bash
+  kubectl -n catalog get deployments -o wide
+  ```
+  `billing` uses `alpine:3.18.6` and `cart` uses `alpine:3.19.1`. Scale both to 0:
+  ```bash
+  kubectl -n catalog scale deployment billing cart --replicas=0
+  kubectl -n catalog get deployments
+  ```
+
+  Why: search for the name **and** the version. Every image has a `libcrypto3` package, and more than one image has the version you look for.

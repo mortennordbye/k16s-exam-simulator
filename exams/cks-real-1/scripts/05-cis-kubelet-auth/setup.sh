@@ -2,6 +2,9 @@
 set -eo pipefail
 
 mkdir -p /opt/cks3-cis
+# Remove the answer file of an earlier run, so a new run starts clean.
+# Only this file: /opt/cks3-cis also holds the kube-bench output of another task.
+rm -f /opt/cks3-cis/kubelet-auth.txt
 
 # Ensure a bad state for the candidate to fix
 python3 - <<'EOF'
