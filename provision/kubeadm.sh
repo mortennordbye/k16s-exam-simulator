@@ -20,8 +20,16 @@ https://pkgs.k8s.io/core:/stable:/v${K8S_VERSION}/deb/ /" \
   > /etc/apt/sources.list.d/kubernetes.list
 
 apt-get update -q
-apt_install kubeadm kubelet kubectl
-log_ok "Installed kubeadm, kubelet, kubectl (v${K8S_VERSION}.x)"
+# kubeadm >= 1.37 no longer depends on cri-tools, so install crictl by name
+apt_install kubeadm kubelet kubectl cri-tools
+log_ok "Installed kubeadm, kubelet, kubectl, crictl (v${K8S_VERSION}.x)"
+
+cat > /etc/crictl.yaml <<'CRICTL'
+runtime-endpoint: unix:///run/containerd/containerd.sock
+image-endpoint: unix:///run/containerd/containerd.sock
+timeout: 10
+CRICTL
+log_ok "crictl points at containerd"
 
 apt-mark hold kubelet kubeadm kubectl
 log_ok "Packages held at current version"

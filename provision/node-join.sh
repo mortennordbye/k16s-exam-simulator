@@ -85,8 +85,9 @@ https://pkgs.k8s.io/core:/stable:/v${K8S_VERSION}/deb/ /' \
 
     apt-get update -q
     apt-get -o Dpkg::Options::='--force-confold' install -y --no-install-recommends \
-      containerd.io kubeadm kubelet
+      containerd.io kubeadm kubelet cri-tools
     apt-mark hold kubeadm kubelet
+    printf 'runtime-endpoint: unix:///run/containerd/containerd.sock\nimage-endpoint: unix:///run/containerd/containerd.sock\ntimeout: 10\n' > /etc/crictl.yaml
 
     mkdir -p /etc/containerd
     containerd config default > /etc/containerd/config.toml

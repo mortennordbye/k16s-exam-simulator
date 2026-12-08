@@ -226,8 +226,8 @@ run rm -rf /etc/cni /etc/kubernetes /var/lib/etcd /root/.kube
 
 log_step "kubeadm / kubelet / kubectl"
 run apt-mark unhold kubeadm kubelet kubectl
-run apt-get purge -y kubeadm kubelet kubectl
-run rm -f /etc/apt/sources.list.d/kubernetes.list /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+run apt-get purge -y kubeadm kubelet kubectl cri-tools
+run rm -f /etc/crictl.yaml /etc/apt/sources.list.d/kubernetes.list /etc/apt/keyrings/kubernetes-apt-keyring.gpg
 log_ok "kubeadm/kubelet/kubectl purged"
 
 # ── 11. containerd ────────────────────────────────────────────────────────
