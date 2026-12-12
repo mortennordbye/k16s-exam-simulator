@@ -166,7 +166,7 @@ wrong answer gives some FAIL lines). Solutions: `dev/solutions/cks-real-4__<id>.
 | 02-immutable-find-paths | 6 | 4 | 4/4 | OK | 1/4 (no emptyDir for /tmp: CrashLoop) | nginx-unprivileged writes only /tmp. The write test uses /etc/nginx (writable in the image). |
 | 03-apparmor-deployment | 6 | 5 | 5/5 | OK | 4/5 (file name used as profile name) | Profile `k16s-web-guard` in file `web-guard`. `appArmorProfile` field, pod on controlplane. |
 | 04-rbac-sa-projected-token | 7 | 6 | 6/6 | OK | 3/6 (two `rules:` keys, list with resourceNames, no projected token) | Uses `k16s_can`. |
-| 05-cis-kube-bench-bind | 5 | 4 | 4/4 | OK | 1/4 (scheduler not fixed) | 1.3.3, 1.3.7, 1.4.2. The lab's kubeadm config sets bind-address 0.0.0.0 and its probes have no host; setup adds `host: 127.0.0.1` to the probes (as in a default kubeadm manifest), else the pods never get Ready on 127.0.0.1. |
+| 05-cis-kube-bench-bind | 5 | 4 | 4/4 | OK | 1/4 (scheduler not fixed) | 1.3.2, 1.3.7, 1.4.2. Setup keeps `--use-service-account-credentials=true`. The lab's kubeadm config sets bind-address 0.0.0.0 and its probes have no host; setup adds `host: 127.0.0.1` to the probes (as in a default kubeadm manifest), else the pods never get Ready on 127.0.0.1. |
 | 06-audit-policy-fix-order | 7 | 7 | 7/7 | OK | 6/7 (catch-all None first, no maxsize) | `pods/exec` rule without verbs, tested with a real `kubectl exec`. |
 | 07-encryption-at-rest-vault | 7 | 6 | 6/6 | OK | 4/6 (identity first, secrets not rewritten) | Same reset as b02. Key name `k4key`: the etcd prefix is 23 bytes. Setup after a solved run: about 110 s. |
 | 08-image-policy-webhook-fix | 7 | 6 | 6/6 | OK | 1/6 (defaultAllow true) | Same backend as b03, strict namespace `img-secure`. kubeconfig has a wrong port and a wrong CA path. NodeRestriction is not checked (task 09 asks for it). |
@@ -176,5 +176,11 @@ Smoke test: all setups in order on one cluster, rc=0, then every check that coun
 - Setups 01, 02, 03, 04 now also force-delete the ReplicaSets and pods by label. Before, a new Deployment adopted
   the ReplicaSet of a solved run and its pods kept running.
 - `ps -eo args` replaced by `ps -ewwo args` in the copied checks (no width limit).
+- First run in real exam mode (fresh rebuild) failed. (1) Setup 05 removed `--use-service-account-credentials`
+  (1.3.3): the controller-manager then runs with its own user, which cannot create ReplicaSets, so no Deployment
+  rolled out until task 05 was solved. Task 05 now uses 1.3.2 (`--profiling=false`) and setup keeps the flag.
+  (2) Setup 06 ran while the controller-manager restarted (after setup 05): the new namespace had no default
+  ServiceAccount, `kubectl run` failed and the setup stopped before it wrote the policy. Setup 06 now writes the
+  files first and waits for (or creates) the default ServiceAccount.
 - A copy of a manifest left in `/etc/kubernetes/manifests` (`kube-apiserver.yaml1`) made the kubelet run the
   wrong kube-apiserver: two static pods with one name. Keep backups outside that folder.
