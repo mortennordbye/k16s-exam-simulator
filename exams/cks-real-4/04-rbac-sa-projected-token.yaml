@@ -1,0 +1,69 @@
+id: 04-rbac-sa-projected-token
+title: Least Privilege for a ServiceAccount
+weight: 7
+context: ssh controlplane
+description: |
+  ServiceAccount `scraper` in namespace `monitoring` is bound to the ClusterRole `edit` by the ClusterRoleBinding `scraper-edit`. This is too much access.
+
+  1. Remove all cluster-wide access of `scraper`.
+  2. Create a Role `scraper-role` in namespace `monitoring` that allows only:
+     - `get`, `list`, `watch` on `pods` and `services`
+     - `get` on the ConfigMap `scrape-config`, and on no other ConfigMap
+  3. Bind it to `scraper` with a RoleBinding `scraper-rb` in namespace `monitoring`.
+  4. The pods of deployment `scraper` (they use `scraper`) must not get the default ServiceAccount token. Instead, mount a ServiceAccount token that expires after `3600` seconds at `/var/run/secrets/scrape/token` in container `scraper`.
+hint: "A rule can name single objects with `resourceNames`. A token with an expiry is a `projected` volume with a `serviceAccountToken` source. Test with `kubectl auth can-i ... --as=system:serviceaccount:monitoring:scraper`."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  kubectl delete clusterrolebinding scraper-edit
+  kubectl get clusterrolebindings -o wide | grep scraper     # nothing left
+  ```
+
+  ```yaml
+  apiVersion: rbac.authorization.k8s.io/v1
+  kind: Role
+  metadata:
+    name: scraper-role
+    namespace: monitoring
+  rules:
+  - apiGroups: [""]
+    resources: ["pods", "services"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["scrape-config"]
+    verbs: ["get"]
+  ```
+  ```bash
+  kubectl apply -f role.yaml
+  kubectl -n monitoring create rolebinding scraper-rb --role=scraper-role --serviceaccount=monitoring:scraper
+  kubectl -n monitoring edit deployment scraper
+  ```
+
+  In the pod template:
+  ```yaml
+      spec:
+        serviceAccountName: scraper
+        automountServiceAccountToken: false
+        containers:
+        - name: scraper
+          volumeMounts:
+          - name: scrape-token
+            mountPath: /var/run/secrets/scrape
+            readOnly: true
+        volumes:
+        - name: scrape-token
+          projected:
+            sources:
+            - serviceAccountToken:
+                path: token
+                expirationSeconds: 3600
+  ```
+  ```bash
+  kubectl -n monitoring rollout status deployment scraper
+  kubectl auth can-i get configmaps/other -n monitoring --as=system:serviceaccount:monitoring:scraper   # no
+  ```
+
+  Why: `resourceNames` limits `get` to one object. Do not add `list`: a list request has no name, so `resourceNames` cannot limit it.
+  Why: `automountServiceAccountToken: false` removes only the default token. A projected `serviceAccountToken` volume still works.

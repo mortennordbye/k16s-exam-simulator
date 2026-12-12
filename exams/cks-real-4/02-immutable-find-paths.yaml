@@ -1,0 +1,47 @@
+id: 02-immutable-find-paths
+title: Make a Deployment Immutable
+weight: 6
+context: ssh controlplane
+description: |
+  Deployment `catalog` in namespace `shop` runs nginx on port `8080`. Harden its container:
+
+  - The root filesystem must be read-only.
+  - Privilege escalation must not be allowed.
+  - The container must run as a non-root user and drop all capabilities.
+
+  nginx must still serve on port `8080` in all `2` replicas. Find out which paths nginx writes to and give them writable storage that lives only as long as the pod. Keep the image.
+hint: "Set the fields in the container `securityContext`. When nginx does not start, read `kubectl logs`: it names the path it cannot write."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  kubectl -n shop edit deployment catalog
+  ```
+
+  Container `securityContext` and the volumes:
+  ```yaml
+      spec:
+        containers:
+        - name: catalog
+          image: nginxinc/nginx-unprivileged:1.27-alpine
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 101
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+          - name: tmp
+            mountPath: /tmp
+        volumes:
+        - name: tmp
+          emptyDir: {}
+  ```
+  ```bash
+  kubectl -n shop rollout status deployment catalog
+  kubectl -n shop logs deploy/catalog
+  kubectl -n shop exec deploy/catalog -- wget -qO- localhost:8080 | head -3
+  ```
+
+  Why: this image writes its pid file and temp files under `/tmp`. Without an `emptyDir` there, nginx stops with "Read-only file system".

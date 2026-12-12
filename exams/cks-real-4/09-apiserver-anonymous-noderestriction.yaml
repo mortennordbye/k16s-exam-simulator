@@ -1,0 +1,61 @@
+id: 09-apiserver-anonymous-noderestriction
+requires: heavy
+title: Limit Anonymous Access and Enable NodeRestriction
+weight: 6
+context: ssh controlplane
+description: |
+  A security review of the kube-apiserver on `controlplane` found two problems.
+
+  1. Anonymous requests are accepted on every endpoint. Anonymous requests must be rejected, except on the health endpoints `/livez`, `/readyz` and `/healthz`. Use an `AuthenticationConfiguration` at `/etc/kubernetes/auth/anonymous.yaml` and pass it to the kube-apiserver with `--authentication-config`.
+  2. The `NodeRestriction` admission plugin is not enabled. Enable it and keep the other admission plugins.
+
+  Make sure the kube-apiserver is running and ready again when you are done.
+hint: "Field `anonymous` with `enabled` and `conditions` (a list of `path`). Do not use the `--anonymous-auth` flag together with it. The kubelet probes of the kube-apiserver are anonymous requests."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  mkdir -p /etc/kubernetes/auth
+  vi /etc/kubernetes/auth/anonymous.yaml
+  ```
+  ```yaml
+  apiVersion: apiserver.config.k8s.io/v1
+  kind: AuthenticationConfiguration
+  anonymous:
+    enabled: true
+    conditions:
+    - path: /livez
+    - path: /readyz
+    - path: /healthz
+  ```
+
+  ```bash
+  cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/kube-apiserver.yaml.bak
+  vi /etc/kubernetes/manifests/kube-apiserver.yaml
+  ```
+  Under `command:` remove any `--anonymous-auth` line, add `NodeRestriction` to the end of the existing list, and add the flag:
+  ```yaml
+      - --enable-admission-plugins=<existing plugins>,NodeRestriction
+      - --authentication-config=/etc/kubernetes/auth/anonymous.yaml
+  ```
+  Under `volumeMounts:` and `volumes:`:
+  ```yaml
+      - name: auth
+        mountPath: /etc/kubernetes/auth
+        readOnly: true
+  ```
+  ```yaml
+    - name: auth
+      hostPath:
+        path: /etc/kubernetes/auth
+        type: DirectoryOrCreate
+  ```
+
+  ```bash
+  watch crictl ps --name kube-apiserver
+  curl -k https://localhost:6443/version     # 401
+  curl -k https://localhost:6443/readyz      # ok
+  ```
+
+  Why: `--anonymous-auth=false` also blocks the kubelet probes, so the kube-apiserver restarts again and again.
+  Why: `--anonymous-auth` and the `anonymous` section in `--authentication-config` cannot be used together.

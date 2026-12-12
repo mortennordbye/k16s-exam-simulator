@@ -1,0 +1,45 @@
+id: 05-cis-kube-bench-bind
+title: Fix kube-bench Findings for Controller Manager and Scheduler
+weight: 5
+context: ssh controlplane
+description: |
+  `kube-bench` is installed on `controlplane`.
+
+  1. Run the kube-bench checks for the control plane (target `master`) and save the full output to `/opt/course/kube-bench/master.txt`.
+  2. Fix these FAIL findings:
+     - **1.3.2** (kube-controller-manager)
+     - **1.3.7** (kube-controller-manager)
+     - **1.4.2** (kube-scheduler)
+
+  Both components must be running and ready again when you are done.
+hint: "Each FAIL in the kube-bench output has a remediation text below it. The components run as static pods."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  mkdir -p /opt/course/kube-bench
+  kube-bench run --targets master > /opt/course/kube-bench/master.txt
+  grep -E '1\.3\.2|1\.3\.7|1\.4\.2' /opt/course/kube-bench/master.txt
+  ```
+
+  Read the remediation for each finding, then edit the manifests:
+  ```bash
+  vi /etc/kubernetes/manifests/kube-controller-manager.yaml
+  ```
+  ```yaml
+      - --profiling=false                         # 1.3.2
+      - --bind-address=127.0.0.1                   # 1.3.7
+  ```
+  ```bash
+  vi /etc/kubernetes/manifests/kube-scheduler.yaml
+  ```
+  ```yaml
+      - --bind-address=127.0.0.1                   # 1.4.2
+  ```
+  ```bash
+  watch crictl ps     # both containers restart
+  kubectl -n kube-system get pods
+  kube-bench run --targets master | grep -E '1\.3\.2|1\.3\.7|1\.4\.2'    # now PASS
+  ```
+
+  Why: finding a FAIL gives no points. The fix must be in the manifest that the component runs from.

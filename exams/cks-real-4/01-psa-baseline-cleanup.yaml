@@ -1,0 +1,38 @@
+id: 01-psa-baseline-cleanup
+title: Enforce the Baseline Pod Security Standard
+weight: 6
+context: ssh controlplane
+description: |
+  Namespace `payments` runs deployment `checkout` and a pod `debug`.
+
+  1. Configure Pod Security Admission for namespace `payments`: it must **enforce** the `baseline` standard, and **warn** and **audit** about violations of the `restricted` standard.
+  2. Change deployment `checkout` so that its pods are allowed by the `baseline` standard and all `2` replicas run. Keep the image.
+
+  No pod that breaks the `baseline` standard may stay in namespace `payments`.
+hint: "Labels: `pod-security.kubernetes.io/<mode>=<level>`. Enforce does not change pods that already run. `kubectl label --dry-run=server` shows which running pods break a level."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  ```
+
+  Label the namespace:
+  ```bash
+  kubectl label ns payments pod-security.kubernetes.io/enforce=baseline \
+    pod-security.kubernetes.io/warn=restricted pod-security.kubernetes.io/audit=restricted --overwrite
+  ```
+  The output warns that existing pods break the standard. Enforce does not stop or remove them.
+
+  Remove what baseline does not allow (`privileged: true` and `hostPID: true`) from the pod template:
+  ```bash
+  kubectl -n payments edit deployment checkout
+  kubectl -n payments rollout status deployment checkout
+  ```
+
+  The pod `debug` is privileged. It is not part of a Deployment, so delete it:
+  ```bash
+  kubectl -n payments delete pod debug
+  kubectl -n payments get pods
+  ```
+
+  Why: Pod Security Admission checks pods only when they are created. Pods that run already stay until you replace or delete them.

@@ -1,0 +1,69 @@
+id: 07-encryption-at-rest-vault
+requires: heavy
+title: Encrypt Secrets at Rest
+weight: 7
+context: ssh controlplane
+description: |
+  Secrets are stored in etcd as plain text. Fix this on `controlplane`.
+
+  1. Create an `EncryptionConfiguration` at `/etc/kubernetes/secure/enc-config.yaml`:
+     - encrypt `secrets` with the `aescbc` provider
+     - use one key named `k4key` (a random 32-byte key, base64 encoded)
+     - data that is stored as plain text now must stay readable
+  2. Configure the kube-apiserver to use this file.
+  3. All existing secrets in namespace `vault-app` must be stored encrypted in etcd.
+hint: "The first provider encrypts new writes. A secret is only encrypted when it is written again."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  mkdir -p /etc/kubernetes/secure
+  head -c 32 /dev/urandom | base64
+  vi /etc/kubernetes/secure/enc-config.yaml
+  ```
+
+  ```yaml
+  apiVersion: apiserver.config.k8s.io/v1
+  kind: EncryptionConfiguration
+  resources:
+  - resources:
+    - secrets
+    providers:
+    - aescbc:
+        keys:
+        - name: k4key
+          secret: <paste the base64 key here>
+    - identity: {}
+  ```
+
+  ```bash
+  cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/kube-apiserver.yaml.bak
+  vi /etc/kubernetes/manifests/kube-apiserver.yaml
+  ```
+  Under `command:` (if `--encryption-provider-config` is already there, change its value):
+  ```yaml
+      - --encryption-provider-config=/etc/kubernetes/secure/enc-config.yaml
+  ```
+  Under `volumeMounts:` and `volumes:`:
+  ```yaml
+      - name: enc-secure
+        mountPath: /etc/kubernetes/secure
+        readOnly: true
+  ```
+  ```yaml
+    - name: enc-secure
+      hostPath:
+        path: /etc/kubernetes/secure
+        type: DirectoryOrCreate
+  ```
+
+  ```bash
+  watch crictl ps --name kube-apiserver
+  kubectl -n vault-app get secrets -o json | kubectl replace -f -
+  etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+    --cert=/etc/kubernetes/pki/apiserver-etcd-client.crt --key=/etc/kubernetes/pki/apiserver-etcd-client.key \
+    get /registry/secrets/vault-app/db-pass | head -c 60     # k8s:enc:aescbc:v1:k4key
+  ```
+
+  Why: `aescbc` first encrypts new writes. `identity` last keeps old plain text readable.
+  Why: existing secrets stay plain text until you write them again.

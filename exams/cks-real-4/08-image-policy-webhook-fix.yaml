@@ -1,0 +1,61 @@
+id: 08-image-policy-webhook-fix
+requires: heavy
+title: Fix and Enable the ImagePolicyWebhook
+weight: 7
+context: ssh controlplane
+description: |
+  An image review backend runs at `https://image-bouncer.k16s.local:8443/review`. Its CA certificate is `/etc/kubernetes/imgpolicy/ca.crt`.
+
+  A colleague started to configure the `ImagePolicyWebhook` admission plugin in `/etc/kubernetes/imgpolicy/`, but the configuration has errors.
+
+  1. Fix the configuration:
+     - pods must be denied when the backend cannot be reached
+     - the webhook kubeconfig must reach the backend URL above and trust its CA
+  2. Enable the `ImagePolicyWebhook` admission plugin in the kube-apiserver on `controlplane`. Use `/etc/kubernetes/imgpolicy/admission.yaml` as the admission control configuration. Keep the plugins that are already enabled.
+  3. Test it: the backend denies images with the `latest` tag in namespace `img-secure`. A pod with image `nginx:latest` in `img-secure` must be rejected. A pod with image `nginx:1.27-alpine` must be allowed.
+hint: "Read every value in both files. The kube-apiserver container must be able to read the files, so it needs a hostPath volume for the folder."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  cd /etc/kubernetes/imgpolicy
+  ls
+  vi admission.yaml          # defaultAllow: false
+  vi webhook.kubeconfig
+  ```
+  In `webhook.kubeconfig`, two values are wrong:
+  ```yaml
+      certificate-authority: /etc/kubernetes/imgpolicy/ca.crt         # webhook-ca.pem does not exist
+      server: https://image-bouncer.k16s.local:8443/review            # port was 9443
+  ```
+
+  ```bash
+  cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/kube-apiserver.yaml.bak
+  vi /etc/kubernetes/manifests/kube-apiserver.yaml
+  ```
+  Add `ImagePolicyWebhook` to the existing list, and add the config flag:
+  ```yaml
+      - --enable-admission-plugins=<existing plugins>,ImagePolicyWebhook
+      - --admission-control-config-file=/etc/kubernetes/imgpolicy/admission.yaml
+  ```
+  Under `volumeMounts:` and `volumes:`:
+  ```yaml
+      - name: imgpolicy
+        mountPath: /etc/kubernetes/imgpolicy
+        readOnly: true
+  ```
+  ```yaml
+    - name: imgpolicy
+      hostPath:
+        path: /etc/kubernetes/imgpolicy
+        type: DirectoryOrCreate
+  ```
+
+  ```bash
+  watch crictl ps --name kube-apiserver
+  kubectl -n img-secure run t1 --image=nginx:latest        # rejected by the image policy webhook
+  kubectl -n img-secure run t2 --image=nginx:1.27-alpine   # allowed
+  kubectl -n img-secure delete pod t2
+  ```
+
+  Why: with `defaultAllow: true`, a broken backend lets every image in. With `false` and a wrong server or CA, every new pod in the cluster is rejected: test both cases.
