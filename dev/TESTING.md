@@ -151,3 +151,30 @@ Findings:
   initialized"). grep exits early and incus gets SIGPIPE. Fixed: read the lists into variables first.
 - Cilium 1.20 lists Kubernetes 1.33 to 1.36 as tested. All Cilium tasks also pass on 1.37 (after the upgrade task).
 - No change to `server/`: remote hosts need only ssh from the controlplane.
+
+## Mock 4 (cks-real-4, Sunday before the exam)
+
+Nine new variants of the high-weight topics, with other names, paths and values than the bank and Mocks 1 to 3.
+Order: pod tasks first, kube-apiserver tasks last (an apiserver restart makes the scheduler lose its lease).
+Tested on 2026-12-12 with the method above (setup twice, fails before, reference solution passes, setup plus a
+wrong answer gives some FAIL lines). Solutions: `dev/solutions/cks-real-4__<id>.sh`. Wrong answers:
+`dev/wrong/cks-real-4__<id>.sh`.
+
+| Task | Weight | Checks | Fails before | Passes after | Wrong answer | Notes |
+|---|---|---|---|---|---|---|
+| 01-psa-baseline-cleanup | 6 | 4 | 4/4 | OK | 1/4 (privileged pod `debug` left running) | Enforce baseline, warn and audit restricted. |
+| 02-immutable-find-paths | 6 | 4 | 4/4 | OK | 1/4 (no emptyDir for /tmp: CrashLoop) | nginx-unprivileged writes only /tmp. The write test uses /etc/nginx (writable in the image). |
+| 03-apparmor-deployment | 6 | 5 | 5/5 | OK | 4/5 (file name used as profile name) | Profile `k16s-web-guard` in file `web-guard`. `appArmorProfile` field, pod on controlplane. |
+| 04-rbac-sa-projected-token | 7 | 6 | 6/6 | OK | 3/6 (two `rules:` keys, list with resourceNames, no projected token) | Uses `k16s_can`. |
+| 05-cis-kube-bench-bind | 5 | 4 | 4/4 | OK | 1/4 (scheduler not fixed) | 1.3.3, 1.3.7, 1.4.2. The lab's kubeadm config sets bind-address 0.0.0.0 and its probes have no host; setup adds `host: 127.0.0.1` to the probes (as in a default kubeadm manifest), else the pods never get Ready on 127.0.0.1. |
+| 06-audit-policy-fix-order | 7 | 7 | 7/7 | OK | 6/7 (catch-all None first, no maxsize) | `pods/exec` rule without verbs, tested with a real `kubectl exec`. |
+| 07-encryption-at-rest-vault | 7 | 6 | 6/6 | OK | 4/6 (identity first, secrets not rewritten) | Same reset as b02. Key name `k4key`: the etcd prefix is 23 bytes. Setup after a solved run: about 110 s. |
+| 08-image-policy-webhook-fix | 7 | 6 | 6/6 | OK | 1/6 (defaultAllow true) | Same backend as b03, strict namespace `img-secure`. kubeconfig has a wrong port and a wrong CA path. NodeRestriction is not checked (task 09 asks for it). |
+| 09-apiserver-anonymous-noderestriction | 6 | 7 | 4/7 | OK | 1/7 (plugin list replaced) | As b16, file `/etc/kubernetes/auth/anonymous.yaml`. |
+
+Smoke test: all setups in order on one cluster, rc=0, then every check that counts failed. Findings fixed:
+- Setups 01, 02, 03, 04 now also force-delete the ReplicaSets and pods by label. Before, a new Deployment adopted
+  the ReplicaSet of a solved run and its pods kept running.
+- `ps -eo args` replaced by `ps -ewwo args` in the copied checks (no width limit).
+- A copy of a manifest left in `/etc/kubernetes/manifests` (`kube-apiserver.yaml1`) made the kubelet run the
+  wrong kube-apiserver: two static pods with one name. Keep backups outside that folder.

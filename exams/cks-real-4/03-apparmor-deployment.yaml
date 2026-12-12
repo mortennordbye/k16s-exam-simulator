@@ -1,0 +1,57 @@
+id: 03-apparmor-deployment
+requires: heavy
+title: Apply an AppArmor Profile to a Deployment
+weight: 6
+context: ssh controlplane
+description: |
+  The AppArmor profile file `/opt/course/apparmor/web-guard` exists on node `controlplane`. It blocks all writes to `/etc` and `/usr`.
+
+  1. Load the profile on `controlplane`.
+  2. Create deployment `guard` in namespace `apparmor-lab` with `1` replica:
+     - container name `guard`, image `busybox:1.37`, command `sleep 3600`
+     - the container must run with the AppArmor profile from the file
+     - the pods must run on node `controlplane`, because the profile exists only there
+
+  A write to `/etc` in the running container must be denied.
+hint: "The profile name is the name after the word `profile` in the file, not the file name. Use the `appArmorProfile` field of the `securityContext`."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  grep -E '^profile' /opt/course/apparmor/web-guard     # the name: k16s-web-guard
+  apparmor_parser -r /opt/course/apparmor/web-guard
+  aa-status | grep k16s-web-guard
+  ```
+
+  ```yaml
+  apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    name: guard
+    namespace: apparmor-lab
+  spec:
+    replicas: 1
+    selector:
+      matchLabels:
+        app: guard
+    template:
+      metadata:
+        labels:
+          app: guard
+      spec:
+        nodeName: controlplane
+        containers:
+        - name: guard
+          image: busybox:1.37
+          command: ["sleep", "3600"]
+          securityContext:
+            appArmorProfile:
+              type: Localhost
+              localhostProfile: k16s-web-guard
+  ```
+  ```bash
+  kubectl apply -f guard.yaml
+  kubectl -n apparmor-lab exec deploy/guard -- touch /etc/x     # Permission denied
+  ```
+
+  Why: `localhostProfile` takes the profile name that is loaded in the kernel. The file name `web-guard` is not that name.

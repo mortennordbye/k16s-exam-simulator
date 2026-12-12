@@ -1,0 +1,90 @@
+id: 06-audit-policy-fix-order
+requires: heavy
+title: Fix and Enable an Audit Policy
+weight: 7
+context: ssh controlplane
+description: |
+  The kube-apiserver runs as a static pod on `controlplane`. Audit logging is not enabled.
+
+  A colleague wrote the policy `/etc/kubernetes/auditing/policy.yaml`, but it would log nothing useful. Change it so that:
+
+  - Nothing is logged in the `RequestReceived` stage.
+  - Requests on `secrets` in all namespaces are logged at level `Metadata`.
+  - `exec` into pods (any namespace) is logged at level `Request`.
+  - Requests on `deployments` in namespace `team-audit` are logged at level `RequestResponse`.
+  - All other requests are not logged.
+
+  Then configure the kube-apiserver to:
+
+  - use this policy
+  - write the audit log to `/var/log/k8s-audit/audit.log`
+  - keep at most `4` old log files, for at most `5` days
+  - rotate the log file when it reaches `20` MB
+
+  Make sure the kube-apiserver is running again when you are done.
+hint: "Rules match in order: the first match wins. A subresource is written as `pods/exec`. The kube-apiserver container needs hostPath volumes for the policy and for the log directory."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  vi /etc/kubernetes/auditing/policy.yaml
+  ```
+  ```yaml
+  apiVersion: audit.k8s.io/v1
+  kind: Policy
+  omitStages:
+  - RequestReceived
+  rules:
+  - level: Metadata
+    resources:
+    - group: ""
+      resources: ["secrets"]
+  - level: Request
+    resources:
+    - group: ""
+      resources: ["pods/exec"]
+  - level: RequestResponse
+    namespaces: ["team-audit"]
+    resources:
+    - group: "apps"
+      resources: ["deployments"]
+  - level: None
+  ```
+
+  ```bash
+  cp /etc/kubernetes/manifests/kube-apiserver.yaml /root/kube-apiserver.yaml.bak
+  vi /etc/kubernetes/manifests/kube-apiserver.yaml
+  ```
+  Flags under `command:`:
+  ```yaml
+      - --audit-policy-file=/etc/kubernetes/auditing/policy.yaml
+      - --audit-log-path=/var/log/k8s-audit/audit.log
+      - --audit-log-maxbackup=4
+      - --audit-log-maxage=5
+      - --audit-log-maxsize=20
+  ```
+  Under `volumeMounts:` and `volumes:`:
+  ```yaml
+      - name: audit-policy
+        mountPath: /etc/kubernetes/auditing
+        readOnly: true
+      - name: audit-log
+        mountPath: /var/log/k8s-audit
+  ```
+  ```yaml
+    - name: audit-policy
+      hostPath:
+        path: /etc/kubernetes/auditing
+        type: DirectoryOrCreate
+    - name: audit-log
+      hostPath:
+        path: /var/log/k8s-audit
+        type: DirectoryOrCreate
+  ```
+  ```bash
+  watch crictl ps --name kube-apiserver
+  kubectl -n team-audit exec audit-probe -- true
+  tail -n 2 /var/log/k8s-audit/audit.log
+  ```
+
+  Why: the colleague put `level: None` with no filter first. It matches every request, so no rule after it is ever used.
