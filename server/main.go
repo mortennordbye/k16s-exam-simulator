@@ -37,6 +37,7 @@ func main() {
 	mux.HandleFunc("GET /api/questions", handleListQuestions(questions))
 	mux.HandleFunc("POST /api/questions/{id}/check", handleCheck(db, questions, examDir, mode))
 	mux.HandleFunc("POST /api/questions/{id}/setup", handleSetup(db, examDir, questions, mode))
+	mux.HandleFunc("POST /api/desktop/open", handleDesktopOpen()) // CKS hub
 
 	sub, err := fs.Sub(frontendFiles, "frontend/build")
 	if err != nil {
