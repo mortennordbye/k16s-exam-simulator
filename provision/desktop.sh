@@ -281,16 +281,26 @@ EOF
 chmod +x /usr/local/bin/k16s-desktop-start
 log_ok "k16s-desktop-start installed at /usr/local/bin/k16s-desktop-start"
 
-cat > /etc/systemd/system/k16s-desktop.service <<'EOF'
+# CKS hub: a lasting D-Bus session bus for candidate (/run/user/<uid>/bus).
+# Firefox hands a link to a running Firefox over this bus, so a Quick Reference
+# link from the exam UI (server/desktop_open.go) and a Firefox started from the
+# desktop must use the same bus.
+loginctl enable-linger candidate
+CANDIDATE_UID=$(id -u candidate)
+
+cat > /etc/systemd/system/k16s-desktop.service <<EOF
 [Unit]
 Description=K16S Web Desktop (Xvnc + openbox + noVNC)
-After=network.target
+After=network.target user@${CANDIDATE_UID}.service
+Wants=user@${CANDIDATE_UID}.service
 
 [Service]
 Type=simple
 User=candidate
 Environment=HOME=/home/candidate
 Environment=DISPLAY=:1
+Environment=XDG_RUNTIME_DIR=/run/user/${CANDIDATE_UID}
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/${CANDIDATE_UID}/bus
 ExecStart=/usr/local/bin/k16s-desktop-start
 Restart=on-failure
 RestartSec=5

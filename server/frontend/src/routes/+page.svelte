@@ -108,6 +108,18 @@
     if (p === 'desktop') desktopLoaded = true;
   }
 
+  // CKS hub: a Quick Reference link opens in Firefox inside the remote desktop,
+  // as in the real exam. If that fails, the browser opens it as before.
+  async function openInDesktop(e, url) {
+    e.preventDefault();
+    try {
+      await api.post('/api/desktop/open', { url });
+      selectPanel('desktop');
+    } catch {
+      window.open(url, '_blank', 'noopener');
+    }
+  }
+
   // ── Derived ────────────────────────────────────────────────────────────────
   let currentQuestion = $derived(questions[currentIdx] ?? null);
   let progress        = $derived(session?.progress ?? {});
@@ -600,7 +612,7 @@
             <div class="border border-[#5a6280] rounded p-3 text-sm">
               <div class="text-slate-300 font-medium mb-1">Quick Reference</div>
               {#each quickRefFor(currentQuestion.id) as url}
-                <div><a href={url} target="_blank" rel="noopener" class="text-[#3b82f6] underline break-all">{url}</a></div>
+                <div><a href={url} target="_blank" rel="noopener" onclick={(e) => openInDesktop(e, url)} class="text-[#3b82f6] underline break-all">{url}</a></div>
               {/each}
             </div>
 
