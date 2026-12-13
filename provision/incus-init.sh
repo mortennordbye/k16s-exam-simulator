@@ -2,6 +2,12 @@
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 
+# Incus reads a YAML config from stdin when stdin is not a terminal
+# ("incus storage create" and "incus network create" do this). Over
+# "limactl shell" stdin is a pipe that stays open, so the command waited
+# forever. Read nothing from stdin in this script.
+exec </dev/null
+
 log_step "Incus install + network init"
 
 NODE_IMG="${K16S_NODE_IMAGE:-debian/12}"
