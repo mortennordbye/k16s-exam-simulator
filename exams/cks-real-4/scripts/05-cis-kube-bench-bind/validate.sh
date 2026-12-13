@@ -5,6 +5,15 @@ args() { ps -ewwo args | grep -E "^$1 " | head -1; }
 has() { [[ " $(args "$1") " == *" $2 "* ]]; }
 ready() { [[ "$(kubectl -n kube-system get pod "$1-controlplane" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)" == "True" ]]; }
 
+# Other tasks restart the kube-apiserver. The scheduler and controller-manager then lose
+# their lease and restart, and are not Ready for some seconds. Wait for them (bounded,
+# under the 60 s grading limit) so a correct fix does not fail on that restart.
+for _ in $(seq 1 40); do
+  ready kube-controller-manager && ready kube-scheduler \
+    && [[ -n "$(args kube-controller-manager)" && -n "$(args kube-scheduler)" ]] && break
+  sleep 1
+done
+
 if [[ ! -s "$F" ]] || ! grep -qE '^\[(PASS|FAIL|WARN)\] 1\.3\.2 ' "$F" || ! grep -qE '^\[(PASS|FAIL|WARN)\] 1\.3\.7 ' "$F" || ! grep -qE '^\[(PASS|FAIL|WARN)\] 1\.4\.2 ' "$F"; then
   echo "FAIL: $F is missing or does not hold the full kube-bench master output (checks 1.3.2, 1.3.7, 1.4.2)"
   exit 1
