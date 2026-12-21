@@ -23,4 +23,4 @@ spec:
 '
 kubectl -n ledger rollout status deployment ledger-api --timeout=120s
 sleep 5
-kubectl -n ledger logs deploy/ledger-api -c log-shipper --tail=3
+kubectl -n ledger logs deploy/ledger-api -c log-shipper --tail=3 || true

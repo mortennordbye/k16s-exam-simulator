@@ -93,7 +93,9 @@ K16SPY
 ) || { echo "cannot read $kind/$name from $file: $norm" >&2; return 1; }
   python3 -c '
 import sys, json
-a = json.loads(sys.argv[1]); b = json.loads(sys.argv[2])
+# The dry-run output can start with API server warnings (2>&1), for example
+# for a deprecated annotation. The JSON starts at the first "{".
+a = json.loads(sys.argv[1][sys.argv[1].find("{"):]); b = json.loads(sys.argv[2])
 def strip_token(o):
     # ServiceAccount admission adds a projected token volume with a random
     # name (kube-api-access-xxxxx), different on each create. Drop it.
