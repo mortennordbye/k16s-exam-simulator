@@ -1,0 +1,38 @@
+id: 11-deprecated-cronjob-hpa
+title: Update Removed API Versions of a CronJob and an HPA
+weight: 5
+context: ssh controlplane
+description: |
+  The manifest `/opt/course/11/archive.yaml` holds Deployment `archiver`, CronJob `archive-rotate` and HorizontalPodAutoscaler `archiver`. Deployment `archiver` already runs in namespace `archive`. The other two objects cannot be created on this cluster.
+
+  1. Update `/opt/course/11/archive.yaml` in place so that each object uses the newest stable API version that this cluster serves. Keep all names and values.
+  2. Apply the file.
+
+  Do not remove objects from the file. Do not change Deployment `archiver`.
+hint: "`kubectl api-resources` and `kubectl api-versions` show what the cluster serves. `kubectl explain cronjob --api-version=...` and `kubectl explain hpa.spec`."
+solution: |
+  ```bash
+  ssh controlplane
+  kubectl apply -f /opt/course/11/archive.yaml
+  ```
+  The output shows that the cluster has no match for `batch/v1beta1` CronJob and `autoscaling/v2beta2` HorizontalPodAutoscaler. Find the served versions:
+  ```bash
+  kubectl api-resources | grep -Ei 'cronjobs|horizontalpodautoscalers'
+  kubectl api-versions | grep -E 'batch|autoscaling'
+  vi /opt/course/11/archive.yaml
+  ```
+
+  Change only the API versions:
+  - CronJob: `apiVersion: batch/v1`
+  - HorizontalPodAutoscaler: `apiVersion: autoscaling/v2`
+
+  The fields of the objects stay the same: `batch/v1` CronJob and `autoscaling/v2` HPA use the same spec as the beta versions.
+
+  Apply and check:
+  ```bash
+  kubectl apply -f /opt/course/11/archive.yaml
+  kubectl -n archive get cronjob,hpa,deploy
+  kubectl -n archive describe hpa archiver
+  ```
+
+  Why: `batch/v1beta1` CronJob was removed in v1.25 and `autoscaling/v2beta2` HPA in v1.26. `autoscaling/v1` is also served, but it has only `targetCPUUtilizationPercentage` and no `metrics` list, so `autoscaling/v2` is the newest stable version that keeps the values as they are.
