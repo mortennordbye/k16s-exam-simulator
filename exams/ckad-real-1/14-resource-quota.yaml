@@ -1,0 +1,31 @@
+id: 14-resource-quota
+title: Requests and Limits under a ResourceQuota
+weight: 6
+context: ssh controlplane
+description: |
+  Deployment `worker` in namespace `quota-team` should run `4` replicas, but no pod starts.
+
+  1. Find out why no pod is created.
+  2. Change container `worker` of the Deployment: set resource requests of `200m` CPU and `256Mi` memory.
+  3. Set resource limits that are twice the requests.
+  4. All `4` replicas must run.
+
+  Do not change the ResourceQuota `team-quota` and do not change the image.
+hint: "`kubectl describe` on the ReplicaSet shows why pods are not created. `kubectl describe resourcequota` shows the hard limits and what is used. `kubectl set resources` changes requests and limits."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  kubectl -n quota-team get deploy,rs,pods
+  kubectl -n quota-team describe rs -l app=worker | grep -A3 Events
+  ```
+  The events show `forbidden: failed quota: team-quota: must specify limits.cpu for: worker; limits.memory for: worker; requests.cpu for: worker; requests.memory for: worker`.
+  ```bash
+  kubectl -n quota-team describe resourcequota team-quota
+  kubectl -n quota-team set resources deployment worker -c worker \
+    --requests=cpu=200m,memory=256Mi --limits=cpu=400m,memory=512Mi
+  kubectl -n quota-team rollout status deployment worker
+  kubectl -n quota-team describe resourcequota team-quota   # requests.memory 1Gi of 1Gi
+  ```
+
+  Why: when a ResourceQuota sets a hard value for `requests.cpu` or `limits.memory`, every new pod in the namespace must state that value, or the API server rejects it. 4 pods x 256Mi = 1Gi and 4 x 512Mi = 2Gi, so all 4 replicas fit exactly.
