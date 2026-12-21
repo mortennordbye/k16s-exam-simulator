@@ -1,0 +1,42 @@
+id: 06-rolling-update-percent
+title: Rolling Update with Percent Values and a Renamed Container
+weight: 5
+context: ssh controlplane
+description: |
+  Deployment `api` in namespace `rolling` runs `4` replicas. Its container is named `nginx` and uses image `nginx:1.26-alpine`.
+
+  1. Change the update strategy of `api`: `maxSurge` `50%` and `maxUnavailable` `25%`. Use percent values, not whole numbers.
+  2. Update `api` to image `nginx:1.27-alpine` and rename the container from `nginx` to `web`.
+  3. The rollout must complete: all `4` replicas run the new pod template.
+
+  Do not delete Deployment `api`. Its rollout history must show the old and the new revision.
+hint: "`kubectl explain deployment.spec.strategy.rollingUpdate`. `kubectl rollout history` and `kubectl rollout status` show the rollout."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  kubectl -n rolling edit deployment api
+  ```
+
+  Change the strategy, the container name and the image:
+  ```yaml
+  spec:
+    strategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxSurge: 50%
+        maxUnavailable: 25%
+    template:
+      spec:
+        containers:
+        - name: web
+          image: nginx:1.27-alpine
+  ```
+
+  ```bash
+  kubectl -n rolling rollout status deployment api
+  kubectl -n rolling rollout history deployment api       # revisions 1 and 2
+  kubectl -n rolling get deployment api -o jsonpath='{.spec.strategy}{"\n"}'
+  ```
+
+  Why: `maxSurge: 2` and `maxUnavailable: 1` give the same numbers for 4 replicas, but the task asks for percent values: the strategy then scales with the replica count. `kubectl set image deployment/api nginx=...` only changes the image of the container that has the name `nginx`, it cannot rename it. A strategic merge patch merges containers by name, so a patch with `name: web` adds a second container: use `kubectl edit` or a JSON patch. Deleting and creating the Deployment again loses the rollout history.

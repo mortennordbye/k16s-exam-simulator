@@ -1,0 +1,36 @@
+id: 01-image-build-tags
+title: Build an Image with a Build Argument and two Tags
+weight: 5
+context: ssh controlplane
+description: |
+  The directory `/opt/course/1/build/` on `controlplane` holds a `Dockerfile`. You can use `podman` or `docker`.
+
+  1. Build an image from the directory with the build argument `APP_ENV=staging`. The image must have the two tags `ckad/web:2.1` and `ckad/web:latest-staging`.
+  2. Save the image `ckad/web:2.1` to the file `/opt/course/1/web-2.1.tar` in the default `docker-archive` format.
+
+  Do not change the `Dockerfile`.
+hint: "`docker` is `podman` here. `podman build --help`, `podman tag --help` and `podman save --help` list the options."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  cd /opt/course/1/build
+  cat Dockerfile          # ARG APP_ENV, ENV APP_ENV=$APP_ENV
+  ```
+
+  Build with the build argument and both tags, then save:
+  ```bash
+  podman build --build-arg APP_ENV=staging -t ckad/web:2.1 -t ckad/web:latest-staging .
+  podman save -o /opt/course/1/web-2.1.tar ckad/web:2.1
+  ```
+
+  Check:
+  ```bash
+  podman images ckad/web                       # both tags, same IMAGE ID
+  podman image inspect --format '{{.Config.Env}}' ckad/web:2.1    # APP_ENV=staging
+  tar -tf /opt/course/1/web-2.1.tar | grep manifest.json
+  ```
+
+  `podman tag ckad/web:2.1 ckad/web:latest-staging` after the build also gives the second tag. The same commands work with `docker` instead of `podman`, and also as user `candidate` without `sudo` (then the image is in the rootless store of `candidate`).
+
+  Why: `ARG APP_ENV` gets its value only from `--build-arg`. A shell variable such as `APP_ENV=staging podman build ...` does not reach the build, so `ENV APP_ENV=$APP_ENV` stays empty. Two `-t` options put two tags on the same image ID. `podman save` writes `docker-archive` by default (with `manifest.json`), `--format oci-archive` would write an OCI layout.

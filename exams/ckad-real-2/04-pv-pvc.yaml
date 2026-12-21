@@ -1,0 +1,80 @@
+id: 04-pv-pvc
+title: PersistentVolume, Claim and a Deployment that Writes to it
+weight: 5
+context: ssh controlplane
+description: |
+  Work in namespace `storage`. The directory `/opt/course/4/data` exists on node `controlplane`.
+
+  1. Create a PersistentVolume `data-pv` with capacity `1Gi`, access mode `ReadWriteOnce`, StorageClass name `manual` and a `hostPath` at `/opt/course/4/data`.
+  2. Create a PersistentVolumeClaim `data-pvc` that requests `500Mi` with access mode `ReadWriteOnce` and StorageClass name `manual`. It must be bound to `data-pv`.
+  3. Create a Deployment `writer` with `1` replica and image `busybox:1.37`. It mounts the claim at `/data` and appends a line to `/data/log.txt` every `5` seconds. Its pod must run on node `controlplane`.
+hint: "The Kubernetes docs page \"Configure a Pod to Use a PersistentVolume for Storage\" has examples. `kubectl explain pod.spec.nodeSelector`."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  vim /root/storage.yaml
+  ```
+
+  ```yaml
+  apiVersion: v1
+  kind: PersistentVolume
+  metadata:
+    name: data-pv
+  spec:
+    capacity:
+      storage: 1Gi
+    accessModes: ["ReadWriteOnce"]
+    storageClassName: manual
+    hostPath:
+      path: /opt/course/4/data
+  ---
+  apiVersion: v1
+  kind: PersistentVolumeClaim
+  metadata:
+    name: data-pvc
+    namespace: storage
+  spec:
+    accessModes: ["ReadWriteOnce"]
+    storageClassName: manual
+    resources:
+      requests:
+        storage: 500Mi
+  ---
+  apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    name: writer
+    namespace: storage
+  spec:
+    replicas: 1
+    selector:
+      matchLabels: {app: writer}
+    template:
+      metadata:
+        labels: {app: writer}
+      spec:
+        nodeSelector:
+          kubernetes.io/hostname: controlplane
+        containers:
+        - name: writer
+          image: busybox:1.37
+          command: ["sh", "-c", "while true; do date >> /data/log.txt; sleep 5; done"]
+          volumeMounts:
+          - name: data
+            mountPath: /data
+        volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: data-pvc
+  ```
+
+  ```bash
+  kubectl apply -f /root/storage.yaml
+  kubectl get pv data-pv
+  kubectl -n storage get pvc data-pvc            # STATUS Bound, VOLUME data-pv
+  kubectl -n storage get pods -o wide            # NODE controlplane
+  tail -n 3 /opt/course/4/data/log.txt
+  ```
+
+  Why: a claim binds to a PV with the same StorageClass name, a matching access mode and enough capacity. Without `storageClassName: manual` the claim does not bind to `data-pv`. A `hostPath` volume is a directory on the node where the pod runs, so the pod must run on `controlplane`. `nodeName`, `nodeSelector`, node affinity on the pod or node affinity on the PV all do that. If you delete the claim, the PV stays `Released` and does not bind again: remove `spec.claimRef` from the PV or create the PV again.
