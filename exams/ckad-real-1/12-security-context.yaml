@@ -1,0 +1,46 @@
+id: 12-security-context
+title: Configure a Security Context
+weight: 6
+context: ssh controlplane
+description: |
+  Deployment `sec-app` in namespace `hardening` has two containers: `app` and `log-agent`.
+
+  1. At **pod level**, set the security context so that all containers of the pod run with user ID `1000` and group ID `3000`.
+  2. Container `app` must not allow privilege escalation.
+  3. Container `app` must add the Linux capabilities `NET_ADMIN` and `SYS_TIME`.
+
+  Do not change the containers, their images or their commands.
+hint: "Pod level: `spec.template.spec.securityContext` (`runAsUser`, `runAsGroup`). Container level: `containers[].securityContext` (`allowPrivilegeEscalation`, `capabilities.add`). Capabilities exist only at container level."
+solution: |
+  ```bash
+  ssh controlplane
+  kubectl -n hardening edit deployment sec-app
+  ```
+
+  ```yaml
+      spec:
+        securityContext:
+          runAsUser: 1000
+          runAsGroup: 3000
+        containers:
+        - name: app
+          image: busybox:1.37
+          command: ["sleep", "infinity"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              add: ["NET_ADMIN", "SYS_TIME"]
+        - name: log-agent
+          image: busybox:1.37
+          command: ["sleep", "infinity"]
+  ```
+
+  Check:
+  ```bash
+  kubectl -n hardening rollout status deployment sec-app
+  kubectl -n hardening exec deploy/sec-app -c app -- id
+  kubectl -n hardening exec deploy/sec-app -c log-agent -- id
+  kubectl -n hardening exec deploy/sec-app -c app -- grep -E 'NoNewPrivs|CapBnd' /proc/1/status
+  ```
+
+  Why: the pod security context applies to all containers, so `log-agent` also runs as `1000:3000`. A container can override it with its own `runAsUser`. `allowPrivilegeEscalation` and `capabilities` exist only in the container security context. A process that does not run as root does not get the added capabilities in its effective set, but they are in its bounding set (`CapBnd`).

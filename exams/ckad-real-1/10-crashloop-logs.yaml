@@ -1,0 +1,41 @@
+id: 10-crashloop-logs
+title: Debug a Crashing Deployment
+weight: 5
+context: ssh controlplane
+description: |
+  The pod of Deployment `report-api` in namespace `reports` restarts again and again. The application reads its configuration from ConfigMap `app-config`.
+
+  1. Find the error that the container `app` writes to its log. Write this one error line, exactly as logged, to `/opt/course/10/error.txt`.
+  2. Fix Deployment `report-api` so that its pod runs and stays ready.
+
+  Do not change the container command, args or image, and do not change ConfigMap `app-config`.
+hint: "`kubectl logs --previous` shows the log of the last crashed container. Compare the path in the error with the `volumeMounts` of the container."
+solution: |
+  ```bash
+  ssh controlplane
+  kubectl -n reports get pods
+  kubectl -n reports logs deploy/report-api --previous
+  ```
+
+  Save the error line:
+  ```bash
+  kubectl -n reports logs deploy/report-api --previous | grep ERROR > /opt/course/10/error.txt
+  cat /opt/course/10/error.txt
+  ```
+  If the container runs at that moment, `kubectl logs` without `--previous` shows the same line.
+
+  The application wants `/etc/app/config.yaml`, but the ConfigMap is mounted at `/etc/config`. Change the mount path:
+  ```bash
+  kubectl -n reports edit deployment report-api
+  ```
+  ```yaml
+          volumeMounts:
+          - name: config
+            mountPath: /etc/app
+  ```
+  ```bash
+  kubectl -n reports rollout status deployment report-api
+  kubectl -n reports logs deploy/report-api
+  ```
+
+  Why: a ConfigMap volume puts one file per key in the mount directory. With `mountPath: /etc/app`, key `config.yaml` becomes `/etc/app/config.yaml`.
