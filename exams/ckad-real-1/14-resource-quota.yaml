@@ -5,10 +5,9 @@ context: ssh controlplane
 description: |
   Deployment `worker` in namespace `quota-team` should run `4` replicas, but no pod starts.
 
-  1. Find out why no pod is created.
-  2. Change container `worker` of the Deployment: set resource requests of `200m` CPU and `256Mi` memory.
-  3. Set resource limits that are twice the requests.
-  4. All `4` replicas must run.
+  1. Change container `worker` of the Deployment: set resource requests of `200m` CPU and `256Mi` memory.
+  2. Set resource limits that are twice the requests.
+  3. All `4` replicas must run.
 
   Do not change the ResourceQuota `team-quota` and do not change the image.
 hint: "`kubectl describe` on the ReplicaSet shows why pods are not created. `kubectl describe resourcequota` shows the hard limits and what is used. `kubectl set resources` changes requests and limits."

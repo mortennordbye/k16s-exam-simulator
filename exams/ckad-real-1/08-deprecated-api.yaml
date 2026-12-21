@@ -10,7 +10,7 @@ description: |
   3. Apply the file. Deployment `legacy-web` must run `2` ready pods in namespace `legacy`.
 
   Do not remove objects from the file. Apply all changes through the file.
-hint: "`kubectl api-resources` shows the API group of each kind. `kubectl explain ingress.spec.rules.http.paths.backend` shows the new backend fields. A Deployment in `apps/v1` needs a `selector`."
+hint: "`kubectl api-resources` shows the API group of each kind. `kubectl explain ingress.spec.rules.http.paths.backend` shows the backend fields."
 solution: |
   ```bash
   ssh controlplane

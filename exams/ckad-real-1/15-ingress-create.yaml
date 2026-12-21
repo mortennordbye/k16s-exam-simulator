@@ -14,7 +14,7 @@ description: |
   Test: `curl -H "Host: shop.ckad.local" http://127.0.0.1:30080/api/v1` must return the api answer.
 
   Do not change the Services.
-hint: "`kubectl create ingress --rule=\"host/path=svc:port\"` makes pathType `Exact`. Add `*` after the path (`host/path*=svc:port`) for `Prefix`. `kubectl explain ingress.spec.rules.http.paths` shows the fields."
+hint: "`kubectl create ingress -h` shows examples. `kubectl explain ingress.spec.rules.http.paths` shows the fields."
 solution: |
   ```bash
   ssh controlplane

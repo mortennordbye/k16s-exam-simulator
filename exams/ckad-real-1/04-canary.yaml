@@ -10,7 +10,7 @@ description: |
   3. Together, both Deployments must run at most `10` pods.
 
   Do not change Service `frontend`.
-hint: "The Service balances over all ready pods, so the split comes from the replica counts. Start from `kubectl get deployment frontend-v1 -o yaml`. The selector of `frontend-v2` must not select the pods of `frontend-v1`."
+hint: "The Service balances over all ready pods. Start from `kubectl get deployment frontend-v1 -o yaml`."
 solution: |
   ```bash
   ssh controlplane

@@ -9,7 +9,7 @@ description: |
   2. Build an image from the directory with the name `ckad/api` and the tag `v2`.
   3. Save the image in **OCI** format to the file `/opt/course/1/api-v2.tar`.
   4. Run a detached container with the name `api-v2` from image `ckad/api:v2`.
-hint: "`docker` is `podman` here. `podman save` writes the docker-archive format by default. Look at `podman save --help` for the format option."
+hint: "`docker` is `podman` here. `podman build --help` and `podman save --help` list the options."
 solution: |
   ```bash
   ssh controlplane

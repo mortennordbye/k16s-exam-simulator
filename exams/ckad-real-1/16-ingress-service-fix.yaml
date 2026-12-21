@@ -12,7 +12,7 @@ description: |
   3. Expose Deployment `catalog` as a new Service `catalog-np` of type `NodePort` with port `80` and nodePort `30180`.
 
   Do not change Deployment `catalog`.
-hint: "Compare the Service selector with the pod labels (`kubectl get pods --show-labels`) and the targetPort with the container port. `kubectl get endpointslices` shows if a Service has endpoints. `kubectl expose` cannot set a nodePort: edit the Service after."
+hint: "`kubectl get endpointslices` shows if a Service has endpoints. `kubectl expose` cannot set a nodePort: edit the Service after."
 solution: |
   ```bash
   ssh controlplane

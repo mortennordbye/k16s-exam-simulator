@@ -8,7 +8,7 @@ description: |
   1. Find the revision of Deployment `api` that uses image `nginx:1.27-alpine`. Write only its number to `/opt/course/5/revision.txt`.
   2. Roll Deployment `api` back to this revision. All `3` replicas must be ready.
   3. Change the update strategy of `api`: at most `1` extra pod during an update and `0` unavailable pods. Use whole numbers, not percent values.
-hint: "`kubectl rollout history deployment api --revision=<n>` shows the pod template of one revision. A rollback gives the old template a new revision number."
+hint: "`kubectl rollout history deployment api --revision=<n>` shows the pod template of one revision."
 solution: |
   ```bash
   ssh controlplane

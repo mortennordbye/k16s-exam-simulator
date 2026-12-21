@@ -9,7 +9,7 @@ description: |
   2. The CronJob keeps `3` successful Jobs and `1` failed Job in its history.
   3. Each Job of the CronJob must stop after `40` seconds at the latest (`activeDeadlineSeconds`) and may retry `2` times (`backoffLimit`).
   4. Create a Job `report-manual` from the CronJob `report` now. The Job must complete.
-hint: "`kubectl create cronjob -h` and `kubectl create job -h` (look at `--from`). `activeDeadlineSeconds` and `backoffLimit` belong to the Job spec in `jobTemplate.spec`."
+hint: "`kubectl create cronjob -h` and `kubectl create job -h`. `kubectl explain cronjob.spec --recursive` lists the fields."
 solution: |
   ```bash
   ssh controlplane

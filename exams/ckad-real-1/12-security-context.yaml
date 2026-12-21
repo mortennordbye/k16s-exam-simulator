@@ -10,7 +10,7 @@ description: |
   3. Container `app` must add the Linux capabilities `NET_ADMIN` and `SYS_TIME`.
 
   Do not change the containers, their images or their commands.
-hint: "Pod level: `spec.template.spec.securityContext` (`runAsUser`, `runAsGroup`). Container level: `containers[].securityContext` (`allowPrivilegeEscalation`, `capabilities.add`). Capabilities exist only at container level."
+hint: "Pod level: `spec.template.spec.securityContext`. Container level: `containers[].securityContext`."
 solution: |
   ```bash
   ssh controlplane

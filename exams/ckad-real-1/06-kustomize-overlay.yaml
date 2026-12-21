@@ -13,7 +13,7 @@ description: |
   2. Apply the overlay to the cluster with `kubectl apply -k`.
 
   Do not change the files in `/opt/course/6/base/`. Namespace `kust-prod` exists.
-hint: "Kustomize fields: `resources`, `namespace`, `replicas`, `images` and `labels` (or `commonLabels`). Check the result with `kubectl kustomize <dir>` before you apply it."
+hint: "Check the result with `kubectl kustomize <dir>` before you apply it."
 solution: |
   ```bash
   ssh controlplane

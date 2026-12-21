@@ -3,15 +3,14 @@ title: ServiceAccount and Role from the Logs
 weight: 6
 context: ssh controlplane
 description: |
-  Deployment `pod-monitor` in namespace `observe` calls the Kubernetes API. Its logs show errors.
+  Deployment `pod-monitor` in namespace `observe` calls the Kubernetes API. Its logs show which API calls fail.
 
-  1. Read the logs of `pod-monitor` to find which API calls fail.
-  2. Create a Role `monitor-role` in namespace `observe` that allows only the verbs and resources the app needs. Nothing more.
-  3. Create a RoleBinding `monitor-rb` in namespace `observe` that binds `monitor-role` to the existing ServiceAccount `monitor-sa`.
-  4. Change Deployment `pod-monitor` to use ServiceAccount `monitor-sa`. The new pod must log no errors.
+  1. Create a Role `monitor-role` in namespace `observe` that allows only the verbs and resources the app needs. Nothing more.
+  2. Create a RoleBinding `monitor-rb` in namespace `observe` that binds `monitor-role` to the existing ServiceAccount `monitor-sa`.
+  3. Change Deployment `pod-monitor` to use ServiceAccount `monitor-sa`. The new pod must log no errors.
 
   Do not change the container of `pod-monitor` (image, command, args).
-hint: "The error text names the verb and the resource: `cannot <verb> resource \"<resource>\"`. `kubectl create role` with two `--verb` and two `--resource` flags makes one rule that allows every verb on every resource. `kubectl set serviceaccount` changes the Deployment."
+hint: "The error text names the verb and the resource. `kubectl create role -h` and `kubectl set serviceaccount -h`."
 solution: |
   ```bash
   ssh controlplane

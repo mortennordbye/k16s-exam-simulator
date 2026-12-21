@@ -9,7 +9,7 @@ description: |
   2. Fix Deployment `report-api` so that its pod runs and stays ready.
 
   Do not change the container command, args or image, and do not change ConfigMap `app-config`.
-hint: "`kubectl logs --previous` shows the log of the last crashed container. Compare the path in the error with the `volumeMounts` of the container."
+hint: "`kubectl logs --previous` shows the log of the last crashed container."
 solution: |
   ```bash
   ssh controlplane
