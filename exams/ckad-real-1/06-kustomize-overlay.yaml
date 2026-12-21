@@ -1,0 +1,48 @@
+id: 06-kustomize-overlay
+title: Kustomize Overlay for Production
+weight: 5
+context: ssh controlplane
+description: |
+  The directory `/opt/course/6/base/` holds a Kustomize base with Deployment `shop` and Service `shop`.
+
+  1. Create the overlay `/opt/course/6/overlays/prod/kustomization.yaml`. It uses the base and sets:
+     - namespace `kust-prod`
+     - `3` replicas for Deployment `shop`
+     - image `nginx:1.27-alpine` for Deployment `shop`
+     - the label `env=prod` on all resources
+  2. Apply the overlay to the cluster with `kubectl apply -k`.
+
+  Do not change the files in `/opt/course/6/base/`. Namespace `kust-prod` exists.
+hint: "Kustomize fields: `resources`, `namespace`, `replicas`, `images` and `labels` (or `commonLabels`). Check the result with `kubectl kustomize <dir>` before you apply it."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  mkdir -p /opt/course/6/overlays/prod
+  vim /opt/course/6/overlays/prod/kustomization.yaml
+  ```
+
+  ```yaml
+  apiVersion: kustomize.config.k8s.io/v1beta1
+  kind: Kustomization
+  resources:
+  - ../../base
+  namespace: kust-prod
+  replicas:
+  - name: shop
+    count: 3
+  images:
+  - name: nginx
+    newTag: 1.27-alpine
+  labels:
+  - pairs:
+      env: prod
+  ```
+
+  ```bash
+  kubectl kustomize /opt/course/6/overlays/prod
+  kubectl apply -k /opt/course/6/overlays/prod
+  kubectl -n kust-prod get deploy,svc,pods --show-labels
+  ```
+
+  Why: an overlay changes the base only in the rendered output. The base files stay the same, so other overlays (for example staging) can use them too.

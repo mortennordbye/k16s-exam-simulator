@@ -1,0 +1,45 @@
+id: 03-logging-sidecar
+title: Add a Logging Sidecar
+weight: 6
+context: ssh controlplane
+description: |
+  Deployment `ledger-api` in namespace `ledger` has a container `app`. It writes a log line every 2 seconds to the file `/var/log/app/app.log`. The file is not visible with `kubectl logs`.
+
+  1. Add a volume of type `emptyDir` to the Deployment and mount it at `/var/log/app` in container `app`.
+  2. Add a sidecar container `log-shipper` with image `busybox:1.37` and the command `tail -F /var/log/app/app.log`. It must read the same volume.
+
+  Do not change the image or the command of container `app`. All `2` replicas must run with the new pod template.
+hint: "Both containers mount the same volume. A classic second container and a native sidecar (an init container with `restartPolicy: Always`) are both fine. Check with `kubectl logs <pod> -c log-shipper`."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  kubectl -n ledger edit deployment ledger-api
+  ```
+
+  Add the volume, the mount in `app` and the new container:
+  ```yaml
+      spec:
+        containers:
+        - name: app
+          # image and command stay as they are
+          volumeMounts:
+          - name: logs
+            mountPath: /var/log/app
+        - name: log-shipper
+          image: busybox:1.37
+          command: ["sh", "-c", "tail -F /var/log/app/app.log"]
+          volumeMounts:
+          - name: logs
+            mountPath: /var/log/app
+        volumes:
+        - name: logs
+          emptyDir: {}
+  ```
+
+  ```bash
+  kubectl -n ledger rollout status deployment ledger-api
+  kubectl -n ledger logs deploy/ledger-api -c log-shipper --tail=5
+  ```
+
+  Why: an `emptyDir` volume lives as long as the pod and all containers of the pod can mount it. The sidecar prints the file to its own stdout, so `kubectl logs` shows the lines.
