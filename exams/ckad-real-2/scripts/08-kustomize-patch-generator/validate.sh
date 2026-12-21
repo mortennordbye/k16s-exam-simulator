@@ -7,7 +7,8 @@ R=$(kubectl kustomize "$OVL" 2>/dev/null)
 [[ -n "$R" ]] || R='{}'
 
 # Shared Python: the rendered objects by kind/name, the container catalog, a memory quantity parser
-# and the pattern of a generated ConfigMap name (name plus a hash suffix).
+# and the pattern of a generated ConfigMap name (name plus a hash suffix, or the plain name with
+# disableNameSuffixHash: true). GENCM = the names of the generated ConfigMaps in the rendered output.
 PY_R='
 import sys, json, re, yaml
 objs = {}
@@ -22,7 +23,8 @@ def mem(q):
     f = {"": 1, "k": 1e3, "K": 1e3, "M": 1e6, "G": 1e9, "T": 1e12,
          "Ki": 2**10, "Mi": 2**20, "Gi": 2**30, "Ti": 2**40}[m.group(2)]
     return float(m.group(1)) * f
-GEN = re.compile(r"^catalog-config-[a-z0-9]{10}$")
+GEN = re.compile(r"^catalog-config(-[a-z0-9]{10})?$")
+GENCM = [name for (kind, name) in objs if kind == "ConfigMap" and GEN.match(name)]
 '
 
 if ! python3 -c "$PY_R"'
@@ -53,7 +55,7 @@ assert (cm.get("data") or {}).get("MODE") == "staging"
 refs = [e["configMapRef"]["name"] for e in cont(dep).get("envFrom") or [] if "configMapRef" in e]
 assert refs == [cm["metadata"]["name"]]
 ' "$R" 2>/dev/null; then
-  echo "FAIL: the overlay must generate ConfigMap catalog-config (configMapGenerator, literal MODE=staging, name with hash suffix) and Deployment catalog must use it"
+  echo "FAIL: the overlay must generate ConfigMap catalog-config (configMapGenerator, literal MODE=staging) and Deployment catalog must use it"
   exit 1
 fi
 
@@ -77,7 +79,8 @@ assert s.get("readyReplicas") == 1 and s.get("updatedReplicas") == 1 and s.get("
 c = cont(d)
 assert mem(c["resources"]["limits"]["memory"]) == 256 * 2**20
 refs = [e["configMapRef"]["name"] for e in c.get("envFrom") or [] if "configMapRef" in e]
-assert len(refs) == 1 and GEN.match(refs[0])
+# The live Deployment uses the ConfigMap that the overlay generates (not one made by hand).
+assert len(GENCM) == 1 and refs == GENCM
 cm = [x for x in json.loads(sys.argv[3])["items"] if x["metadata"]["name"] == refs[0]][0]
 assert (cm.get("data") or {}).get("MODE") == "staging"
 env = dict(l.split("=", 1) for l in sys.argv[4].splitlines() if "=" in l)

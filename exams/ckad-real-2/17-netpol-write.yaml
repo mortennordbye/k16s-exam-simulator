@@ -5,7 +5,7 @@ context: ssh controlplane
 description: |
   Namespace `vault` has the pods of Deployment `api` (label `app=api`, port `80`, Service `api`) and the pod `worker` (label `app=worker`). The NetworkPolicy `default-deny` blocks all ingress and egress traffic of the pods in `vault`. Namespace `partners` has the pod `client`; namespace `outsiders` has the pod `intruder`.
 
-  1. Create a NetworkPolicy `api-ingress` in namespace `vault`: pods with label `app=api` accept traffic on TCP port `80` only from all pods in namespace `partners` and from pods with label `app=worker` in namespace `vault`.
+  1. Create a NetworkPolicy `api-ingress` in namespace `vault` for the pods with label `app=api` in namespace `vault`. They accept traffic on TCP port `80` only from these pods: all pods in namespace `partners`, and the pods with label `app=worker` in namespace `vault`.
   2. Create a NetworkPolicy `worker-egress` in namespace `vault`: pods with label `app=worker` may send traffic only to pods with label `app=api` on TCP port `80`, and to DNS on UDP and TCP port `53`.
 
   Do not change or delete the NetworkPolicy `default-deny`. Do not change the pods or their labels.

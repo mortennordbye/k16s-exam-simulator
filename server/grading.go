@@ -29,6 +29,10 @@ type CheckResult struct {
 	Failed      []string `json:"failed"`
 	Output      string   `json:"output"`
 	FailedSites []int    `json:"-"`
+	// Unreached holds the sites after the last printed FAIL when the script
+	// ended without its marker (killed by the timeout). Nothing proves them,
+	// so they count as failed.
+	Unreached []int `json:"-"`
 }
 
 var (
@@ -262,6 +266,10 @@ func wrapValidate(src string) string {
 	return validatePreamble + src
 }
 
+// validateTimeout is how long one validate.sh may run. A var so tests can
+// make it short.
+var validateTimeout = 60 * time.Second
+
 func runValidate(parent context.Context, script string) CheckResult {
 	raw, err := os.ReadFile(script)
 	if err != nil {
@@ -280,15 +288,19 @@ func runValidate(parent context.Context, script string) CheckResult {
 	tmp.WriteString(wrapValidate(string(raw)))
 	tmp.Close()
 
-	ctx, cancel := context.WithTimeout(parent, 60*time.Second)
+	ctx, cancel := context.WithTimeout(parent, validateTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "bash", tmp.Name())
+	// After the kill, a child (sleep, kubectl) can still hold the output
+	// pipe open. Do not wait for it longer than this.
+	cmd.WaitDelay = 5 * time.Second
 	cmd.Env = append(os.Environ(), "KUBECONFIG=/etc/kubernetes/admin.conf")
 	outB, runErr := cmd.CombinedOutput()
 	out := string(outB)
 
 	failed := total // no marker = crash or timeout: nothing proven
-	if m := markerRe.FindStringSubmatch(out); m != nil {
+	m := markerRe.FindStringSubmatch(out)
+	if m != nil {
 		failed, _ = strconv.Atoi(m[1])
 	}
 	out = markerRe.ReplaceAllString(out, "")
@@ -317,6 +329,23 @@ func runValidate(parent context.Context, script string) CheckResult {
 		}
 		kept = append(kept, l)
 	}
+	// No marker: the script was killed (timeout) before the end. Checks run
+	// in site order, so a site before the last printed FAIL that printed
+	// nothing passed. Every site after it was not reached: count it failed,
+	// so a timeout never gives points for unchecked items.
+	var unreached []int
+	if m == nil {
+		last := 0
+		for _, s := range sites {
+			if s > last {
+				last = s
+			}
+		}
+		for s := last + 1; s <= total; s++ {
+			unreached = append(unreached, s)
+		}
+		failed = len(sites) + len(unreached)
+	}
 	passedChecks := total - failed
 	if passedChecks < 0 {
 		passedChecks = 0
@@ -332,6 +361,7 @@ func runValidate(parent context.Context, script string) CheckResult {
 		Failed:      fails,
 		Output:      strings.TrimSpace(strings.Join(kept, "\n")),
 		FailedSites: sites,
+		Unreached:   unreached,
 	}
 }
 
@@ -347,11 +377,16 @@ func applyBaseline(r CheckResult, baseline []int) CheckResult {
 		r.Checks, r.Total = len(baseline), len(baseline)
 		return r
 	}
-	if len(r.FailedSites) == 0 { // could not track sites: keep plain count
+	if len(r.FailedSites) == 0 && len(r.Unreached) == 0 { // could not track sites: keep plain count
 		return r
 	}
 	now := map[int]bool{}
 	for _, s := range r.FailedSites {
+		now[s] = true
+	}
+	// A baseline site the run did not reach (timeout) proves nothing: no
+	// point for it. An unreached guard is not counted as broken.
+	for _, s := range r.Unreached {
 		now[s] = true
 	}
 	base := map[int]bool{}

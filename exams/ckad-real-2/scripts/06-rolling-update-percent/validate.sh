@@ -26,9 +26,11 @@ assert re.sub(r"^(docker\.io/)?(library/)?", "", cs[0]["image"]) == "nginx:1.27-
   exit 1
 fi
 
-# Wait up to 40 s while a rollout runs: a new revision (2 or higher) with 4 ready pods, all from its ReplicaSet.
+# Wait while a rollout runs: a new revision (2 or higher) with 4 ready pods, all from its ReplicaSet.
+# Stop at 35 s of script time so validate.sh stays well under its 60 s limit.
 OK=""
 for _ in $(seq 20); do
+  [[ $SECONDS -lt 35 ]] || break
   RS=$(kubectl -n $NS get rs -l app=api -o json 2>/dev/null)
   [[ -n "$RS" ]] || RS='{"items":[]}'
   P=$(kubectl -n $NS get pods -l app=api -o json 2>/dev/null)

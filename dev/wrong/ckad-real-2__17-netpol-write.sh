@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Wrong answer for ckad-real-2/17-netpol-write: in api-ingress, namespaceSelector and podSelector are in ONE
 # from item (AND: only pods app=worker in namespace partners). worker-egress is right.
-# Expected: 3, 4, 5 (client blocked; intruder check needs an allowed client; worker blocked at api).
-# 1, 2, 6, 7, 8 pass.
+# Expected: 1, 3, 4, 5 (peer partners with a podSelector; client blocked; intruder check needs an allowed
+# client; worker blocked at api). 2, 6, 7, 8 pass.
 export KUBECONFIG=/etc/kubernetes/admin.conf
 kubectl -n vault wait --for=condition=Available deployment/api --timeout=120s
 kubectl -n vault wait --for=condition=Ready pod/worker --timeout=120s

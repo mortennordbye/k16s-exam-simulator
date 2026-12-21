@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func writeScript(t *testing.T, body string) string {
@@ -104,5 +105,51 @@ func TestNoPipefail(t *testing.T) {
 	p := writeScript(t, "#!/usr/bin/env bash\nset -eo pipefail\nif ! yes | head -c 100000 | grep -q y; then\n  echo \"FAIL: pipe\"\n  exit 1\nfi\necho \"PASS: ok\"\n")
 	if r := runValidate(context.Background(), p); !r.Passed {
 		t.Fatalf("pipeline check must pass: %+v", r)
+	}
+}
+
+func TestTimeoutUnreachedSitesFail(t *testing.T) {
+	old := validateTimeout
+	validateTimeout = time.Second
+	defer func() { validateTimeout = old }()
+	// site 1 passes, site 2 fails, then the script hangs: sites 3 and 4
+	// are never checked.
+	p := writeScript(t, `#!/usr/bin/env bash
+if ! true; then echo "FAIL: one"; exit 1; fi
+if ! false; then echo "FAIL: two"; exit 1; fi
+sleep 30
+if ! true; then echo "FAIL: three"; exit 1; fi
+if ! true; then echo "FAIL: four"; exit 1; fi
+echo "PASS: done"
+`)
+	start := time.Now()
+	r := runValidate(context.Background(), p)
+	if time.Since(start) > 15*time.Second {
+		t.Fatalf("killed validate must return soon, took %s", time.Since(start))
+	}
+	if r.Passed || r.Checks != 1 || r.Total != 4 {
+		t.Fatalf("want 1/4 not passed, got %d/%d passed=%v out=%q", r.Checks, r.Total, r.Passed, r.Output)
+	}
+	if len(r.FailedSites) != 1 || r.FailedSites[0] != 2 {
+		t.Fatalf("printed sites: %v", r.FailedSites)
+	}
+	if len(r.Unreached) != 2 || r.Unreached[0] != 3 || r.Unreached[1] != 4 {
+		t.Fatalf("unreached sites: %v", r.Unreached)
+	}
+	// baseline 2,3,4 are work items: none of them is proven, so 0/3.
+	got := applyBaseline(r, []int{2, 3, 4})
+	if got.Checks != 0 || got.Total != 3 || statusFor(got) != "failed" {
+		t.Fatalf("unreached baseline sites must not score: got %d/%d %s", got.Checks, got.Total, statusFor(got))
+	}
+	// baseline 1,3: site 1 passed before the kill, 3 was not reached.
+	got = applyBaseline(r, []int{1, 3})
+	if got.Checks != 1 || got.Total != 3 {
+		t.Fatalf("want 1/3 (site 2 is a broken guard), got %d/%d", got.Checks, got.Total)
+	}
+	// killed before any FAIL: no site proven.
+	p = writeScript(t, "#!/usr/bin/env bash\nsleep 30\nif ! true; then echo \"FAIL: a\"; exit 1; fi\necho \"PASS: ok\"\n")
+	r = runValidate(context.Background(), p)
+	if got := applyBaseline(r, []int{1}); got.Checks != 0 || got.Total != 1 {
+		t.Fatalf("killed before first check: want 0/1, got %d/%d", got.Checks, got.Total)
 	}
 }

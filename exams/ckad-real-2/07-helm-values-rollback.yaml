@@ -9,7 +9,7 @@ description: |
   2. Upgrade the release `alpha` with the values file `/opt/course/7/values-prod.yaml`.
   3. Roll back the release `beta` to revision `1`.
 
-  Do not uninstall any release. Do not change the third release.
+  Do not uninstall any release. Do not change releases other than `alpha` and `beta`.
 hint: "`helm list`, `helm get values`, `helm history`, `helm upgrade -h` and `helm rollback -h`."
 solution: |
   ```bash

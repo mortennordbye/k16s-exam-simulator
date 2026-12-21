@@ -37,9 +37,11 @@ assert sp.get("periodSeconds") == 10 and sp.get("failureThreshold") == 12
   exit 1
 fi
 
-# The new pod needs about 60 seconds before the startup probe passes: wait up to about 50 seconds,
-# but only when the Deployment has a startup probe at all.
+# The new pod needs about 60 seconds before the startup probe passes: wait while it starts, but only
+# when the Deployment has a startup probe at all. Stop at 35 s of script time so validate.sh stays
+# well under its 60 s limit.
 for _ in $(seq 1 10); do
+  [[ $SECONDS -lt 35 ]] || break
   D=$(kubectl -n $NS get deployment legacy-app -o json 2>/dev/null)
   [[ -n "$D" ]] || D='{}'
   PODS=$(kubectl -n $NS get pods -l app=legacy-app -o json 2>/dev/null)

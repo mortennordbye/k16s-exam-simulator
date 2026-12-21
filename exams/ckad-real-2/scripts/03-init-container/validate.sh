@@ -46,9 +46,11 @@ assert img(nginx) == open(sys.argv[2]).read().strip()
   exit 1
 fi
 
-# Wait up to 40 s for a running rollout to finish (no wait when the template has no init container fetch).
+# Wait while a rollout runs (no wait when the template has no init container fetch). Stop at 35 s of
+# script time so validate.sh stays well under its 60 s limit.
 POD=""
 for _ in $(seq 20); do
+  [[ $SECONDS -lt 35 ]] || break
   D=$(kubectl -n $NS get deployment portal -o json 2>/dev/null)
   [[ -n "$D" ]] || D='{}'
   P=$(kubectl -n $NS get pods -l app=portal -o json 2>/dev/null)

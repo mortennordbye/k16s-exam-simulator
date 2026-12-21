@@ -5,7 +5,7 @@ NS=insights
 STATE=/var/lib/k16s-ckad
 mkdir -p $STATE /opt/course
 kubectl create namespace $NS --dry-run=client -o yaml | kubectl apply -f - >/dev/null
-# CKS Mock 3 task 08 also uses this namespace: remove its Pod Security labels and workloads.
+# A retry starts clean: remove Pod Security labels and the workloads of an earlier attempt.
 for m in enforce audit warn; do
   kubectl label namespace $NS "pod-security.kubernetes.io/$m-" "pod-security.kubernetes.io/$m-version-" >/dev/null 2>&1 || true
 done

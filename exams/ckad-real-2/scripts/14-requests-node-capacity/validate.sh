@@ -28,21 +28,27 @@ def R():
 
 CONTENT=$(head -c 200 "$FILE" 2>/dev/null)
 # Kubernetes shows the value in Ki. The same value in Mi (rounded) or in bytes is also accepted: within 1Mi.
+# The first word in the file that is a quantity counts, so "memory: 8027460Ki" passes too.
 if ! py '
-v = Q(sys.argv[3].split()[0])
-assert abs(v - A) < MI' "$CONTENT"; then
+def first():
+    for w in sys.argv[3].split():
+        try:
+            return Q(w.strip("\"'"'"',;"))
+        except Exception:
+            pass
+v = first()
+assert v is not None and abs(v - A) < MI' "$CONTENT"; then
   echo "FAIL: $FILE must hold the allocatable memory of node node02 ($ALLOC)"
   exit 1
 fi
 
 # Rule: one tenth of the allocatable memory, rounded down to whole Mi. A value between that and the exact
-# tenth (for example in Ki) is also accepted. The limit must be equal to the request.
+# tenth (for example in Ki) is also accepted.
 if ! py '
 r = R(); want_lo = (A / 10 / MI).to_integral_value(rounding="ROUND_FLOOR") * MI
 req = Q(r["requests"]["memory"])
-assert want_lo <= req <= A / 10
-assert Q(r["limits"]["memory"]) == req'; then
-  echo "FAIL: container worker must request one tenth of node02 allocatable memory (rounded down to Mi) with a memory limit equal to the request"
+assert want_lo <= req <= A / 10'; then
+  echo "FAIL: container worker must request one tenth of node02 allocatable memory (rounded down to Mi)"
   exit 1
 fi
 
@@ -83,21 +89,4 @@ if [[ "$OK" != "yes" ]]; then
   exit 1
 fi
 
-LR=$(kubectl -n $NS get limitrange defaults -o json 2>/dev/null)
-[[ -n "$LR" ]] || LR='{}'
-if ! py '
-lr = json.loads(sys.argv[3])
-ok = False
-for l in (lr.get("spec") or {}).get("limits") or []:
-    if l.get("type") != "Container":
-        continue
-    dr = l.get("defaultRequest") or {}; df = l.get("default") or {}
-    if (Q(dr.get("cpu", "0")) == Q("50m") and Q(dr.get("memory", "0")) == Q("64Mi")
-            and Q(df.get("cpu", "0")) == Q("200m") and Q(df.get("memory", "0")) == Q("128Mi")):
-        ok = True
-assert ok' "$LR"; then
-  echo "FAIL: LimitRange defaults in namespace capacity must set for containers default request 50m/64Mi and default limit 200m/128Mi"
-  exit 1
-fi
-
-echo "PASS: batch-worker requests a tenth of node02 allocatable memory and runs 4 pods on node02; LimitRange defaults is set"
+echo "PASS: batch-worker requests a tenth of node02 allocatable memory and runs 4 pods on node02"

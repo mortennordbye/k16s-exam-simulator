@@ -3,7 +3,8 @@ set -eo pipefail
 export KUBECONFIG=/etc/kubernetes/admin.conf
 NS=capacity
 kubectl create namespace $NS --dry-run=client -o yaml | kubectl apply -f -
-# Remove an earlier attempt: LimitRanges, the Deployment, its ReplicaSets and pods, the answer file.
+# Remove an earlier attempt: the Deployment, its ReplicaSets and pods, the answer file. An older
+# version of this task asked for LimitRange defaults: remove LimitRanges too, they change new pods.
 kubectl -n $NS delete limitrange --all --ignore-not-found >/dev/null
 kubectl -n $NS delete deployment batch-worker --ignore-not-found >/dev/null
 kubectl -n $NS delete rs,pods -l app=batch-worker --ignore-not-found --grace-period=0 --force >/dev/null 2>&1 || true

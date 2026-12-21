@@ -26,7 +26,11 @@ assert r.get("status") == "deployed" and int(r["revision"]) >= 2
 v = json.loads(sys.argv[2]) or {}
 assert int(v.get("replicaCount")) == 2 and v.get("message") == "production"
 h = {int(x["revision"]): x for x in json.loads(sys.argv[3])}
-assert sys.argv[4] and h[1]["updated"] == sys.argv[4]
+# Not uninstalled and installed again: revision 1 keeps its time. Helm drops
+# old revisions after --history-max (default 10), so skip this when it is gone.
+assert sys.argv[4]
+if h.get(1):
+    assert h[1]["updated"] == sys.argv[4]
 ' "$LIST" "$A_V" "$A_H" "$A_REV1" 2>/dev/null; then
   echo "FAIL: release alpha must be upgraded in place with the values from /opt/course/7/values-prod.yaml (replicaCount 2, message production)"
   exit 1
@@ -59,7 +63,11 @@ h = {int(x["revision"]): x for x in json.loads(sys.argv[1])}
 last = h[max(h)]
 assert max(h) >= 3 and last["status"] == "deployed"
 assert last.get("description") == "Rollback to 1"
-assert sys.argv[4] and h[1]["updated"] == sys.argv[4]
+assert sys.argv[4]
+if h.get(1):
+    assert h[1]["updated"] == sys.argv[4]
+# Revision 1 was installed with no values. When revision 1 is gone (history
+# max), "helm get values --revision 1" prints nothing: compare with {} then.
 v = json.loads(sys.argv[2] or "null") or {}
 v1 = json.loads(sys.argv[3] or "null") or {}
 assert v == v1

@@ -24,11 +24,26 @@ fi
 
 NP=$(kubectl -n vault get networkpolicies -o json 2>/dev/null)
 [[ -n "$NP" ]] || NP='{"items":[]}'
-# npy NAME 'asserts': P = spec of NetworkPolicy NAME in vault.
+NSL=$(kubectl get namespaces -o json 2>/dev/null)
+[[ -n "$NSL" ]] || NSL='{"items":[]}'
+# npy NAME 'asserts': P = spec of NetworkPolicy NAME in vault, match(sel, labels) = label selector test,
+# NSS(sel) = the names of the live namespaces that a namespaceSelector selects.
 npy() { python3 -c '
 import sys, json
 P = [p for p in json.loads(sys.argv[1])["items"] if p["metadata"]["name"] == sys.argv[2]][0]["spec"]
-'"$2" "$NP" "$1" >/dev/null 2>&1; }
+def match(sel, labels):
+    for k, v in (sel.get("matchLabels") or {}).items():
+        if labels.get(k) != v:
+            return False
+    for e in sel.get("matchExpressions") or []:
+        k, op, vals = e["key"], e["operator"], e.get("values") or []
+        if op == "In" and labels.get(k) not in vals: return False
+        if op == "NotIn" and k in labels and labels[k] in vals: return False
+        if op == "Exists" and k not in labels: return False
+        if op == "DoesNotExist" and k in labels: return False
+    return True
+NSS = lambda sel: {n["metadata"]["name"] for n in json.loads(sys.argv[3])["items"] if match(sel, n["metadata"].get("labels") or {})}
+'"$2" "$NP" "$1" "$NSL" >/dev/null 2>&1; }
 
 if ! npy api-ingress '
 assert P["podSelector"].get("matchLabels") == {"app": "api"} and not P["podSelector"].get("matchExpressions")
@@ -37,8 +52,21 @@ rules = P.get("ingress") or []
 assert rules
 for r in rules:
     ports = r.get("ports") or []
-    assert ports and all(p.get("protocol", "TCP") == "TCP" and p.get("port") in (80, "80") and not p.get("endPort") for p in ports)'; then
-  echo "FAIL: NetworkPolicy api-ingress in vault must select pods app=api, have policyType Ingress and allow only TCP port 80"
+    assert ports and all(p.get("protocol", "TCP") == "TCP" and p.get("port") in (80, "80") and not p.get("endPort") for p in ports)
+    # The allowed peers are exact: all pods of namespace partners (no podSelector restriction), or pods
+    # app=worker of vault (no namespaceSelector, or one that selects only vault). No ipBlock, no podSelector {}.
+    peers = r.get("from") or []
+    assert peers
+    for f in peers:
+        assert set(f) <= {"namespaceSelector", "podSelector"}
+        ns, pod = f.get("namespaceSelector"), f.get("podSelector")
+        all_pods = pod is None or (not pod.get("matchLabels") and not pod.get("matchExpressions"))
+        worker = pod is not None and match(pod, {"app": "worker"}) and not match(pod, {"app": "api"}) and not match(pod, {})
+        if ns is not None and all_pods:
+            assert NSS(ns) == {"partners"}
+        else:
+            assert worker and (ns is None or NSS(ns) == {"vault"})'; then
+  echo "FAIL: NetworkPolicy api-ingress in vault must select pods app=api, have policyType Ingress, allow only TCP port 80 and allow only these peers: all pods of namespace partners, pods app=worker of vault"
   exit 1
 fi
 

@@ -33,7 +33,10 @@ assert lb.get("app") == "shop" and lb.get("color") == "green"
 assert match(lb) and not match({"app": "shop", "color": "blue"})
 spec = t["spec"]
 vols = {v["name"] for v in spec.get("volumes") or [] if (v.get("configMap") or {}).get("name") == "shop-green"}
-mounts = {m["name"] for c in spec["containers"] for m in c.get("volumeMounts") or [] if m["mountPath"].rstrip("/") == "/usr/share/nginx/html"}
+# The whole directory, or only index.html with subPath. The curl check below proves the content.
+mounts = {m["name"] for c in spec["containers"] for m in c.get("volumeMounts") or []
+          if m["mountPath"].rstrip("/") == "/usr/share/nginx/html"
+          or (m["mountPath"] == "/usr/share/nginx/html/index.html" and m.get("subPath"))}
 assert vols & mounts
 assert d["spec"]["replicas"] == 3
 assert s.get("observedGeneration") == d["metadata"]["generation"]

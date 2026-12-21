@@ -16,12 +16,8 @@ spec:
         volumeMounts:
         - name: tmp
           mountPath: /tmp
-        - name: cache
-          mountPath: /var/cache/nginx
       volumes:
       - name: tmp
-        emptyDir: {}
-      - name: cache
         emptyDir: {}
 '
 kubectl -n locked rollout status deployment edge --timeout=120s

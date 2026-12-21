@@ -15,7 +15,10 @@ solution: |
   ```bash
   ssh controlplane
   sudo -i
+  vim sa.yaml
   ```
+
+  Write this to `sa.yaml`:
   ```yaml
   apiVersion: v1
   kind: ServiceAccount

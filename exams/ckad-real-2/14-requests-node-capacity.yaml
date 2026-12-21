@@ -6,12 +6,11 @@ description: |
   Deployment `batch-worker` in namespace `capacity` runs on node `node02` only. It has `0` replicas and no resource settings.
 
   1. Write the allocatable memory of node `node02`, as `kubectl` shows it, to the file `/opt/course/14/node02-memory.txt`.
-  2. Change container `worker` of the Deployment: each pod must request one tenth of the allocatable memory of `node02`, rounded down to whole `Mi` (example: an allocatable memory of `2000000Ki` gives `195Mi`). Set the memory limit equal to the memory request. Request `100m` CPU.
+  2. Change container `worker` of the Deployment: each pod must request one tenth of the allocatable memory of `node02`, rounded down to whole `Mi` (example: an allocatable memory of `2000000Ki` gives `195Mi`). Request `100m` CPU.
   3. Scale the Deployment to `4` replicas. All `4` pods must run on `node02`.
-  4. Create a LimitRange `defaults` in namespace `capacity` for containers: default request `50m` CPU and `64Mi` memory, default limit `200m` CPU and `128Mi` memory.
 
   Do not change the image or the node selector of `batch-worker`.
-hint: "`kubectl describe node node02` shows Capacity and Allocatable. `kubectl set resources -h`, `kubectl scale -h`. `kubectl explain limitrange.spec.limits`."
+hint: "`kubectl describe node node02`, `kubectl set resources -h`, `kubectl scale -h`."
 solution: |
   ```bash
   ssh controlplane
@@ -24,30 +23,10 @@ solution: |
   kubectl get node node02 -o jsonpath='{.status.allocatable.memory}' > /opt/course/14/node02-memory.txt
   echo $(( 8029532 / 1024 / 10 ))    # Ki -> Mi, then one tenth, rounded down: 784
   kubectl -n capacity set resources deployment batch-worker -c worker \
-    --requests=cpu=100m,memory=784Mi --limits=memory=784Mi
+    --requests=cpu=100m,memory=784Mi
   kubectl -n capacity scale deployment batch-worker --replicas=4
   kubectl -n capacity rollout status deployment batch-worker
   kubectl -n capacity get pods -o wide    # 4 pods on node02
   ```
-  ```yaml
-  apiVersion: v1
-  kind: LimitRange
-  metadata:
-    name: defaults
-    namespace: capacity
-  spec:
-    limits:
-    - type: Container
-      defaultRequest:
-        cpu: 50m
-        memory: 64Mi
-      default:
-        cpu: 200m
-        memory: 128Mi
-  ```
-  ```bash
-  kubectl apply -f limitrange.yaml
-  kubectl -n capacity describe limitrange defaults
-  ```
 
-  Why: Allocatable is Capacity minus what the kubelet keeps for the system and for eviction. The scheduler uses Allocatable, so requests are planned against it. In a LimitRange, `defaultRequest` is the default request and `default` is the default limit. A LimitRange also changes new pods that set a request but no limit: they get the default limit (`128Mi`), and a request above that limit makes the pod invalid. That is why the memory limit is set on the container.
+  Why: Allocatable is Capacity minus what the kubelet keeps for the system and for eviction. The scheduler uses Allocatable, so requests are planned against it. One tenth of Capacity is a little more than one tenth of Allocatable, so a value from the Capacity line is wrong.

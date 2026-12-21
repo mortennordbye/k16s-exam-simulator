@@ -12,7 +12,7 @@ description: |
   3. Requests that match no rule go to Service `fallback` on port `80` (default backend).
 
   Do not change the Services.
-hint: "`kubectl explain ingress.spec.rules.http.paths.pathType` and `kubectl explain ingress.spec.defaultBackend`. Test with `curl -H \"Host: ...\" http://127.0.0.1:30080/...`."
+hint: "`kubectl explain ingress.spec` and `kubectl describe ingress`. Test with `curl -H \"Host: ...\" http://127.0.0.1:30080/...`."
 solution: |
   ```bash
   ssh controlplane

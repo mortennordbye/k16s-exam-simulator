@@ -5,7 +5,7 @@ context: ssh controlplane
 description: |
   In namespace `bluegreen`, Deployment `shop-blue` runs `3` replicas of the current version. Service `shop` sends traffic to its pods. ConfigMap `shop-green` holds the page of the new version.
 
-  1. Create a Deployment `shop-green` with `3` replicas like `shop-blue`, but with the pod labels `app=shop` and `color=green`. Its pods serve the page from ConfigMap `shop-green`.
+  1. Create a Deployment `shop-green` with `3` replicas like `shop-blue`, but with the selector and pod labels `app=shop` and `color=green`. Its pods serve the page from ConfigMap `shop-green`.
   2. When all pods of `shop-green` are ready, change Service `shop` so that it selects the pods with the labels `app=shop` and `color=green`. All requests to `shop` must go to `shop-green`.
   3. Scale Deployment `shop-blue` to `0` replicas.
 
