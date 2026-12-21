@@ -1,0 +1,42 @@
+id: 07-helm-releases
+title: Manage Helm Releases
+weight: 4
+context: ssh controlplane
+description: |
+  Namespace `releases` has two Helm releases of chart `webapp`: `webapp` and `webapp-old`. The chart files are in `/opt/course/7/charts/`.
+
+  1. Delete the release `webapp-old`.
+  2. Upgrade the release `webapp` to chart version `0.2.0` from `/opt/course/7/charts/webapp-0.2.0.tgz`. Set the value `replicaCount` to `2`.
+  3. Install a new release `api` in namespace `releases` from the chart directory `/opt/course/7/charts/webapp`. Set the value `service.type` to `NodePort`.
+
+  Do not uninstall the release `webapp`: upgrade it.
+hint: "`helm list -n releases` shows the releases and their chart versions. `helm upgrade` takes a chart directory or a `.tgz` file. `--set key=value` sets one value; `helm get values` shows the values of a release."
+solution: |
+  ```bash
+  ssh controlplane
+  helm list -n releases
+  ```
+
+  Delete the old release:
+  ```bash
+  helm uninstall webapp-old -n releases
+  ```
+
+  Upgrade `webapp` with the packaged chart 0.2.0:
+  ```bash
+  helm upgrade webapp /opt/course/7/charts/webapp-0.2.0.tgz -n releases --set replicaCount=2
+  ```
+
+  Install `api` from the chart directory:
+  ```bash
+  helm install api /opt/course/7/charts/webapp -n releases --set service.type=NodePort
+  ```
+
+  Check the result:
+  ```bash
+  helm list -n releases
+  helm history webapp -n releases
+  kubectl -n releases get deploy,svc
+  ```
+
+  Why: `helm upgrade` keeps the release and adds a new revision, so `helm rollback` can go back to revision 1. The chart directory `/opt/course/7/charts/webapp` is still version 0.1.0, so the upgrade must use the `.tgz` file.

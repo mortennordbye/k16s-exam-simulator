@@ -1,0 +1,43 @@
+id: 16-ingress-service-fix
+title: Fix a Service and an Ingress, Add a NodePort
+weight: 7
+context: ssh controlplane
+description: |
+  In namespace `catalog-web`, Deployment `catalog` runs a web app on container port `80`. Service `catalog-svc` and Ingress `catalog` should make it reachable, but this does not work:
+
+  `curl -H "Host: catalog.ckad.local" http://127.0.0.1:30080/` does not return the catalog page.
+
+  1. Fix Service `catalog-svc` so that it sends traffic to the pods of `catalog`.
+  2. Fix Ingress `catalog` so that it sends traffic to Service `catalog-svc`. The curl command above must return the catalog page.
+  3. Expose Deployment `catalog` as a new Service `catalog-np` of type `NodePort` with port `80` and nodePort `30081`.
+
+  Do not change Deployment `catalog`.
+hint: "`kubectl get endpointslices` shows if a Service has endpoints. `kubectl expose` cannot set a nodePort: edit the Service after."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  kubectl -n catalog-web get deploy,pods,svc,ingress --show-labels
+  kubectl -n catalog-web describe ingress catalog      # backend catalog-service: not found
+  kubectl -n catalog-web get endpointslices            # catalog-svc has no endpoints
+  ```
+  The Service selects `app=catalogue` (the pods have `app=catalog`) and sends to port `8080` (the container listens on `80`):
+  ```bash
+  kubectl -n catalog-web patch service catalog-svc -p '{"spec":{"selector":{"app":"catalog"},"ports":[{"port":80,"targetPort":80}]}}'
+  kubectl -n catalog-web get endpointslices -l kubernetes.io/service-name=catalog-svc
+  ```
+  The Ingress names Service `catalog-service`, which does not exist:
+  ```bash
+  kubectl -n catalog-web edit ingress catalog     # backend.service.name: catalog-svc
+  curl -H "Host: catalog.ckad.local" http://127.0.0.1:30080/
+  ```
+  The NodePort Service:
+  ```bash
+  kubectl -n catalog-web expose deployment catalog --name=catalog-np --type=NodePort --port=80 --target-port=80 \
+    --dry-run=client -o yaml > catalog-np.yaml
+  # add nodePort: 30081 under ports, then:
+  kubectl apply -f catalog-np.yaml
+  curl http://127.0.0.1:30081/
+  ```
+
+  Why: a Service with a selector that matches no pod, or a targetPort that no container uses, has no working endpoints. The Ingress backend must name an existing Service and one of its ports (the Service port, not the container port).

@@ -1,0 +1,57 @@
+id: 04-canary
+title: Canary Deployment behind one Service
+weight: 6
+context: ssh controlplane
+description: |
+  In namespace `webfront`, Deployment `frontend-v1` runs `10` replicas. Service `frontend` sends traffic to all pods with the label `app=frontend`. The ConfigMap `frontend-v2` holds the page of the new version.
+
+  1. Create a Deployment `frontend-v2` like `frontend-v1`, but with the label `version=v2`. Its pods serve the page from ConfigMap `frontend-v2`.
+  2. About `20 %` of the requests to Service `frontend` must go to `frontend-v2`.
+  3. Together, both Deployments must run at most `10` pods.
+
+  Do not change Service `frontend`.
+hint: "The Service balances over all ready pods. Start from `kubectl get deployment frontend-v1 -o yaml`."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  kubectl -n webfront get deployment frontend-v1 -o yaml > /root/v2.yaml
+  vim /root/v2.yaml
+  ```
+
+  Change name, labels, ConfigMap and replicas. Remove `status`, `uid`, `resourceVersion` and `creationTimestamp`:
+  ```yaml
+  apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    name: frontend-v2
+    namespace: webfront
+  spec:
+    replicas: 2
+    selector:
+      matchLabels: {app: frontend, version: v2}
+    template:
+      metadata:
+        labels: {app: frontend, version: v2}
+      spec:
+        containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          volumeMounts:
+          - name: html
+            mountPath: /usr/share/nginx/html
+        volumes:
+        - name: html
+          configMap:
+            name: frontend-v2
+  ```
+
+  ```bash
+  kubectl apply -f /root/v2.yaml
+  kubectl -n webfront scale deployment frontend-v1 --replicas=8
+  kubectl -n webfront get pods -l app=frontend -L version
+  kubectl -n webfront run curl --rm -it --restart=Never --image=busybox:1.37 -- \
+    sh -c 'for i in $(seq 20); do wget -qO- frontend; done'
+  ```
+
+  Why: the Service selects only `app=frontend`, so it balances over the pods of both Deployments. 8 pods of v1 and 2 pods of v2 give about 20 % for v2 with 10 pods in total.

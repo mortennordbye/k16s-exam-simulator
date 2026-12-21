@@ -1,0 +1,48 @@
+id: 02-cronjob-manual-job
+title: Create a CronJob and Start it by Hand
+weight: 7
+context: ssh controlplane
+description: |
+  Work in namespace `nightly`.
+
+  1. Create a CronJob `report` that runs every `30` minutes. Its container uses image `busybox:1.37` and runs the command `date`.
+  2. The CronJob keeps `5` successful Jobs and `1` failed Job in its history.
+  3. Each Job of the CronJob must stop after `40` seconds at the latest (`activeDeadlineSeconds`) and may retry `2` times (`backoffLimit`).
+  4. Create a Job `report-manual` from the CronJob `report` now. The Job must complete.
+hint: "`kubectl create cronjob -h` and `kubectl create job -h`. `kubectl explain cronjob.spec --recursive` lists the fields."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  kubectl -n nightly create cronjob report --image=busybox:1.37 --schedule='*/30 * * * *' \
+    --dry-run=client -o yaml -- date > /root/report.yaml
+  vim /root/report.yaml
+  ```
+
+  Add the limits:
+  ```yaml
+  spec:
+    schedule: '*/30 * * * *'
+    successfulJobsHistoryLimit: 5
+    failedJobsHistoryLimit: 1
+    jobTemplate:
+      spec:
+        activeDeadlineSeconds: 40
+        backoffLimit: 2
+        template:
+          spec:
+            containers:
+            - name: report
+              image: busybox:1.37
+              command: ["date"]
+            restartPolicy: OnFailure
+  ```
+
+  ```bash
+  kubectl apply -f /root/report.yaml
+  kubectl -n nightly create job report-manual --from=cronjob/report
+  kubectl -n nightly wait --for=condition=complete job/report-manual --timeout=60s
+  kubectl -n nightly logs job/report-manual
+  ```
+
+  Why: `--from=cronjob/report` copies the Job template of the CronJob, with deadline and backoff limit, and marks the Job with the annotation `cronjob.kubernetes.io/instantiate: manual`. A Job made with `kubectl create job --image` does not have these values.

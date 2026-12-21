@@ -1,0 +1,40 @@
+id: 09-probes
+title: Fix the Readiness Probe and Add a Liveness Probe
+weight: 5
+context: ssh controlplane
+description: |
+  Deployment `status-page` in namespace `health` runs `2` replicas. Its pods never become ready, so Service `status-page` has no endpoints. The application answers health checks on path `/healthz`, port `80`.
+
+  1. Change the readiness probe of container `web`: HTTP GET on path `/healthz`, port `80`, every `5` seconds.
+  2. Add a liveness probe to container `web`: TCP check on port `80`, with an initial delay of `10` seconds.
+  3. Both replicas must be ready, and Service `status-page` must have `2` endpoints.
+
+  Do not change the image.
+hint: "`kubectl describe pod` shows why the readiness probe fails. Probe fields: `httpGet`, `tcpSocket`, `periodSeconds`, `initialDelaySeconds`. `kubectl get endpointslices -l kubernetes.io/service-name=status-page` shows the endpoints."
+solution: |
+  ```bash
+  ssh controlplane
+  kubectl -n health describe pod -l app=status-page | grep -A3 Readiness
+  kubectl -n health edit deployment status-page
+  ```
+
+  Container `web` gets these probes:
+  ```yaml
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 80
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 80
+            initialDelaySeconds: 10
+  ```
+
+  Check:
+  ```bash
+  kubectl -n health rollout status deployment status-page
+  kubectl -n health get endpointslices -l kubernetes.io/service-name=status-page
+  ```
+
+  Why: a pod gets traffic from a Service only while its readiness probe passes. The old probe asked port `8080` and path `/health`, where nothing answers. The liveness probe restarts the container when port 80 stops to accept connections.

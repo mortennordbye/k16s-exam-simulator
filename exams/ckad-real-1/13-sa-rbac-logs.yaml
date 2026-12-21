@@ -1,0 +1,49 @@
+id: 13-sa-rbac-logs
+title: ServiceAccount and Role from the Logs
+weight: 6
+context: ssh controlplane
+description: |
+  Deployment `pod-monitor` in namespace `observe` calls the Kubernetes API. Its logs show which API calls fail.
+
+  1. Create a Role `monitor-role` in namespace `observe` that allows only the verbs and resources the app needs. Nothing more.
+  2. Create a RoleBinding `monitor-rb` in namespace `observe` that binds `monitor-role` to the existing ServiceAccount `monitor-sa`.
+  3. Change Deployment `pod-monitor` to use ServiceAccount `monitor-sa`. The new pod must log no errors.
+
+  Do not change the container of `pod-monitor` (image, command, args).
+hint: "The error text names the verb and the resource. `kubectl create role -h` and `kubectl set serviceaccount -h`."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  kubectl -n observe logs deploy/pod-monitor --tail=4
+  ```
+  The logs show two failed calls:
+  `pods is forbidden: User "system:serviceaccount:observe:default" cannot list resource "pods" ...` and
+  `configmaps "monitor-config" is forbidden: ... cannot get resource "configmaps" ...`.
+
+  The app needs `list` on `pods` and `get` on `configmaps`. Each verb belongs to one resource, so the Role needs two rules:
+  ```yaml
+  apiVersion: rbac.authorization.k8s.io/v1
+  kind: Role
+  metadata:
+    name: monitor-role
+    namespace: observe
+  rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get"]
+  ```
+  ```bash
+  kubectl apply -f role.yaml
+  kubectl -n observe create rolebinding monitor-rb --role=monitor-role --serviceaccount=observe:monitor-sa
+  kubectl auth can-i list pods -n observe --as=system:serviceaccount:observe:monitor-sa    # yes
+  kubectl auth can-i get pods -n observe --as=system:serviceaccount:observe:monitor-sa     # no
+  kubectl -n observe set serviceaccount deployment pod-monitor monitor-sa
+  kubectl -n observe rollout status deployment pod-monitor
+  kubectl -n observe logs deploy/pod-monitor --tail=4    # 200 OK
+  ```
+
+  Why: the pod runs as the ServiceAccount in `serviceAccountName`. When it is empty, the pod uses `default`, which has no access. `kubectl create role --verb=list --verb=get --resource=pods --resource=configmaps` gives one rule with all combinations, so `get pods` and `list configmaps` would also be allowed. `resourceNames: ["monitor-config"]` on the configmaps rule is also correct.

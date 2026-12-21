@@ -1,0 +1,52 @@
+id: 08-deprecated-api
+title: Update Removed API Versions
+weight: 5
+context: ssh controlplane
+description: |
+  The manifest `/opt/course/8/legacy.yaml` was written for an old Kubernetes version. It fails on this cluster because it uses API versions that were removed.
+
+  1. Update `/opt/course/8/legacy.yaml` in place so that every object uses an API version that this cluster serves. Keep all names, labels and values.
+  2. The Ingress path `/legacy` must use pathType `Prefix`.
+  3. Apply the file. Deployment `legacy-web` must run `2` ready pods in namespace `legacy`.
+
+  Do not remove objects from the file. Apply all changes through the file.
+hint: "`kubectl api-resources` shows the API group of each kind. `kubectl explain ingress.spec.rules.http.paths.backend` shows the backend fields."
+solution: |
+  ```bash
+  ssh controlplane
+  kubectl apply -f /opt/course/8/legacy.yaml
+  ```
+  The output shows which kinds have no match for the old versions. Find the current versions:
+  ```bash
+  kubectl api-resources | grep -E 'deployments|ingresses'
+  vi /opt/course/8/legacy.yaml
+  ```
+
+  Changes in the file:
+  - Deployment: `apiVersion: apps/v1` and a selector that matches the pod labels:
+    ```yaml
+    spec:
+      replicas: 2
+      selector:
+        matchLabels:
+          app: legacy-web
+    ```
+  - Ingress: `apiVersion: networking.k8s.io/v1` and the new backend format:
+    ```yaml
+          - path: /legacy
+            pathType: Prefix
+            backend:
+              service:
+                name: legacy-web
+                port:
+                  number: 80
+    ```
+
+  Apply and check:
+  ```bash
+  kubectl apply -f /opt/course/8/legacy.yaml
+  kubectl -n legacy get deploy,svc,ing
+  kubectl -n legacy rollout status deployment legacy-web
+  ```
+
+  Why: `extensions/v1beta1` and `apps/v1beta1` were removed in v1.16 (Ingress in `extensions` in v1.22). `apps/v1` makes the selector required, and `networking.k8s.io/v1` Ingress requires `pathType` and uses `service.name` and `service.port`.

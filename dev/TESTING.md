@@ -184,3 +184,46 @@ Smoke test: all setups in order on one cluster, rc=0, then every check that coun
   files first and waits for (or creates) the default ServiceAccount.
 - A copy of a manifest left in `/etc/kubernetes/manifests` (`kube-apiserver.yaml1`) made the kubelet run the
   wrong kube-apiserver: two static pods with one name. Keep backups outside that folder.
+
+## CKAD Mock 1 (ckad-real-1)
+
+Source: `ckad/plans/01-ckad-mock.md` and `ckad/real-exam-research.md` in the Kubestronaut folder. 17 tasks
+from real exam reports 2025 to 2026, weights 100. Tested on 2026-12-21 after a fresh `make rebuild`
+(controlplane v1.37.4, node01/node02 LXC, Calico, kube-proxy iptables). Lab extras from
+`provision/profiles/ckad.sh` (run by the cks profile): podman 4.9.3 + podman-docker, uidmap, slirp4netns,
+netavark, aardvark-dns, docker.io mirror for podman, Traefik chart 43.3.1 (v3.8.2, IngressClass
+`traefik`, NodePort 30080).
+
+Per task (`dev/.lab/run.sh`): setup, grade (must fail), solution, grade (must be full), setup, wrong
+answer, grade (must lose the named checks). All 17 OK. Each wrong answer failed exactly the checks named in
+the header of its `dev/wrong/` script.
+
+| Task | Checks | Before | Wrong answer fails |
+|---|---|---|---|
+| 01-image-build-oci | 4 | 4/4 fail | plain `podman save` (docker-archive): 3 |
+| 02-cronjob-manual-job | 6 | 6/6 fail | schedule `30 * * * *`, Job with `--image`: 1, 5 |
+| 03-logging-sidecar | 5 | 4/5 fail | sidecar with its own emptyDir: 2, 5 |
+| 04-canary | 4 | 3/4 fail | v1 left at 10: 2, 4 |
+| 05-rollout-undo | 3 | 3/3 fail | revision 2 (1.26) and `"0%"`: 1, 2, 3 |
+| 06-kustomize-overlay | 5 | 4/5 fail | base edited and applied: 1 to 5 |
+| 07-helm-releases | 5 | 4/5 fail | reinstall + Service patch: 4, 5 |
+| 08-deprecated-api | 3 | 3/3 fail | pathType ImplementationSpecific: 3 |
+| 09-probes | 5 | 4/5 fail | period 10, httpGet liveness: 1, 2 |
+| 10-crashloop-logs | 4 | 2/4 fail | whole log in the file, mount without subPath: 1, 2 |
+| 11-secret-env | 5 | 4/5 fail | Secret from echo (newline), DB_HOST plain: 1, 3, 4 |
+| 12-security-context | 5 | 4/5 fail | user only on container app: 1, 2 |
+| 13-sa-rbac-logs | 6 | 5/6 fail | one rule with 2 verbs x 2 resources: 3 |
+| 14-resource-quota | 4 | 3/4 fail | requests only: 2, 3 |
+| 15-ingress-create | 6 | 5/6 fail | `--rule` without `*` (Exact): 2 to 5 |
+| 16-ingress-service-fix | 6 | 5/6 fail | selector not fixed, random nodePort: 1, 3, 4, 5 |
+| 17-netpol-labels | 4 | 3/4 fail | only the client labels: 1, 2, 3 |
+
+End to end in real exam mode through the server API (all 17 setups in order on one cluster, baseline,
+End Exam): all solutions 100/100, no work 0/100. Setups and baseline took 71 s.
+
+Task 01 also passes as user candidate with rootless `docker build/save/run` (podman-docker).
+
+Found and fixed during the test:
+- Traefik chart 43 rejects `service.type`: it is `service.spec.type`. The chart version is pinned.
+- `k16s_saved_matches` failed when the dry-run printed an API server warning before the JSON (task 08
+  keeps the deprecated `kubernetes.io/ingress.class` annotation). The helper now parses from the first `{`.

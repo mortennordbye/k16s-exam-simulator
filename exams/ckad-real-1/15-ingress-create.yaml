@@ -1,0 +1,61 @@
+id: 15-ingress-create
+title: Create an Ingress with Two Paths
+weight: 7
+context: ssh controlplane
+description: |
+  Namespace `storefront` has the Services `shop` (port `80`) and `api` (port `8080`). An Ingress controller with the IngressClass `traefik` runs in the cluster. It listens on port `30080` of every node.
+
+  Create an Ingress `shop-ingress` in namespace `storefront`:
+
+  1. Use IngressClass `traefik` and host `shop.ckad.local`.
+  2. Path `/` with pathType `Prefix` goes to Service `shop` on port `80`.
+  3. Path `/api` with pathType `Prefix` goes to Service `api` on port `8080`.
+
+  Test: `curl -H "Host: shop.ckad.local" http://127.0.0.1:30080/api/v1` must return the api answer.
+
+  Do not change the Services.
+hint: "`kubectl create ingress -h` shows examples. `kubectl explain ingress.spec.rules.http.paths` shows the fields."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  kubectl -n storefront get svc
+  kubectl -n storefront create ingress shop-ingress --class=traefik \
+    --rule="shop.ckad.local/*=shop:80" \
+    --rule="shop.ckad.local/api*=api:8080"
+  kubectl -n storefront get ingress shop-ingress -o yaml
+  ```
+  The same as YAML:
+  ```yaml
+  apiVersion: networking.k8s.io/v1
+  kind: Ingress
+  metadata:
+    name: shop-ingress
+    namespace: storefront
+  spec:
+    ingressClassName: traefik
+    rules:
+    - host: shop.ckad.local
+      http:
+        paths:
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: shop
+              port:
+                number: 80
+        - path: /api
+          pathType: Prefix
+          backend:
+            service:
+              name: api
+              port:
+                number: 8080
+  ```
+  ```bash
+  curl -H "Host: shop.ckad.local" http://127.0.0.1:30080/          # SHOP front page
+  curl -H "Host: shop.ckad.local" http://127.0.0.1:30080/api/v1    # {"service": "storefront-api", ...}
+  ```
+
+  Why: the backend port is the Service port (`8080`), not the container port. `Prefix` matches `/api` and everything below it (`/api/v1`); `Exact` matches only `/api`. The longest matching path wins, so `/api/...` goes to `api` and all other paths go to `shop`.

@@ -166,3 +166,6 @@ else
 fi
 
 log_ok "CKS profile configured"
+
+# The lab also runs the CKAD mocks.
+bash "$(dirname "$0")/ckad.sh"

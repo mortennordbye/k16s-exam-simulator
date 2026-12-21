@@ -1,0 +1,36 @@
+id: 17-netpol-labels
+title: Allow Traffic with Pod Labels
+weight: 6
+context: ssh controlplane
+description: |
+  Namespace `netpol-tiers` has the pods `frontend`, `backend` and `db`, and three NetworkPolicies. All three pods listen on port `80`. At the moment no pod can reach another.
+
+  Change only the labels of the pods so that:
+
+  1. `frontend` can reach `backend` on port `80`.
+  2. `backend` can reach `db` on port `80`.
+  3. `frontend` can **not** reach `db`.
+
+  Do not change, delete or create NetworkPolicies.
+hint: "Read each policy: `podSelector` says which pods it protects, `from.podSelector` says which pods may connect. `kubectl label pod <name> key=value`. Test with `kubectl exec frontend -- wget -qO- -T 2 backend`."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  kubectl -n netpol-tiers get pods --show-labels
+  kubectl -n netpol-tiers get networkpolicy
+  kubectl -n netpol-tiers describe networkpolicy
+  ```
+  - `default-deny-ingress` blocks all ingress traffic to all pods.
+  - `backend-ingress` protects pods with `role=backend` and allows pods with `tier=web`.
+  - `db-ingress` protects pods with `role=db` and allows pods with `tier=api`.
+  ```bash
+  kubectl -n netpol-tiers label pod frontend tier=web
+  kubectl -n netpol-tiers label pod backend role=backend tier=api
+  kubectl -n netpol-tiers label pod db role=db
+  kubectl -n netpol-tiers exec frontend -- wget -qO- -T 2 backend   # Welcome to nginx
+  kubectl -n netpol-tiers exec backend -- wget -qO- -T 2 db         # Welcome to nginx
+  kubectl -n netpol-tiers exec frontend -- wget -qO- -T 2 db        # timeout
+  ```
+
+  Why: an allow policy only works for a pod that its `podSelector` selects, so `backend` and `db` need the `role` labels. The `from` rule then needs the matching `tier` label on the client. `frontend` must not get `tier=api`, or it could reach `db`.
