@@ -416,7 +416,7 @@
     <div class="bg-[#3b4256] border border-[#5a6280] rounded-lg p-6 w-full max-w-sm space-y-5">
       <div>
         <div class="block text-xs text-slate-400 uppercase tracking-wider mb-1.5">Exam Profile</div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           {#if ckaProfiles.length}
             <div class="flex-1 border border-[#5a6280] rounded-md px-2 pt-1.5 pb-2 space-y-1.5">
               <div class="text-[10px] text-slate-500 uppercase tracking-widest text-center">CKA</div>
@@ -448,7 +448,7 @@
             </div>
           {/if}
           {#if ckadProfiles.length}
-            <div class="flex-1 border border-[#5a6280] rounded-md px-2 pt-1.5 pb-2 space-y-1.5">
+            <div class="basis-full order-last border border-[#5a6280] rounded-md px-2 pt-1.5 pb-2 space-y-1.5">
               <div class="text-[10px] text-slate-500 uppercase tracking-widest text-center">CKAD mock exams (v1.37)</div>
               <div class="flex gap-1.5">
                 {#each ckadProfiles as p}
