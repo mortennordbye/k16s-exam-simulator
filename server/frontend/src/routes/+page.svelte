@@ -159,17 +159,20 @@
   let ckaProfiles = $derived([]);
   let realProfiles = $derived(profiles.filter(p => p.startsWith('cks-real')).sort());
   let cksProfiles = $derived(profiles.filter(p => p.startsWith('cks') && !p.startsWith('cks-real')).sort());
+  // CKAD mocks (ckad-real-*) run on the same lab.
+  let ckadProfiles = $derived(profiles.filter(p => p.startsWith('ckad-real')).sort());
   function weightPct(q) { return Math.round((q.weight / (totalPoints || 1)) * 100); }
 
   function labelFor(p, group) {
     const sorted = [...group].sort();
     if (p === 'cks-bank') return 'New topics';
-    const prefix = p.startsWith('cks-real') ? 'Mock' : p.startsWith('cka') ? 'CKA' : 'Drill';
+    const prefix = p.startsWith('cks-real') || p.startsWith('ckad-real') ? 'Mock' : p.startsWith('cka') ? 'CKA' : 'Drill';
     return `${prefix} ${sorted.filter(x => x !== 'cks-bank').indexOf(p) + 1}`;
   }
 
   function examLabel(p) {
     if (p.startsWith('cks-real')) return 'CKS ' + labelFor(p, realProfiles);
+    if (p.startsWith('ckad-real')) return 'CKAD ' + labelFor(p, ckadProfiles);
     return 'CKS ' + labelFor(p, cksProfiles);
   }
 
@@ -440,6 +443,21 @@
                       ? 'bg-[#3b82f6] text-white'
                       : 'bg-[#4a5169] text-slate-400 hover:text-slate-200'}"
                   >{labelFor(p, realProfiles)}</button>
+                {/each}
+              </div>
+            </div>
+          {/if}
+          {#if ckadProfiles.length}
+            <div class="flex-1 border border-[#5a6280] rounded-md px-2 pt-1.5 pb-2 space-y-1.5">
+              <div class="text-[10px] text-slate-500 uppercase tracking-widest text-center">CKAD mock exams (v1.37)</div>
+              <div class="flex gap-1.5">
+                {#each ckadProfiles as p}
+                  <button
+                    onclick={() => profile = p}
+                    class="flex-1 py-1.5 rounded text-sm font-medium transition-colors {profile === p
+                      ? 'bg-[#3b82f6] text-white'
+                      : 'bg-[#4a5169] text-slate-400 hover:text-slate-200'}"
+                  >{labelFor(p, ckadProfiles)}</button>
                 {/each}
               </div>
             </div>
