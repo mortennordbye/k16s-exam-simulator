@@ -1,0 +1,39 @@
+id: 01-image-build-oci
+title: Build an Image and Save it as an OCI Archive
+weight: 7
+context: ssh controlplane
+description: |
+  The directory `/opt/course/1/image/` on `controlplane` holds a `Dockerfile`. You can use `podman` or `docker`.
+
+  1. In the `Dockerfile`, change the value of `APP_VERSION` to `v2`. Do not change other lines.
+  2. Build an image from the directory with the name `ckad/api` and the tag `v2`.
+  3. Save the image in **OCI** format to the file `/opt/course/1/api-v2.tar`.
+  4. Run a detached container with the name `api-v2` from image `ckad/api:v2`.
+hint: "`docker` is `podman` here. `podman save` writes the docker-archive format by default. Look at `podman save --help` for the format option."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  cd /opt/course/1/image
+  sed -i 's/^ENV APP_VERSION=v1$/ENV APP_VERSION=v2/' Dockerfile
+  cat Dockerfile
+  ```
+
+  Build, save and run:
+  ```bash
+  podman build -t ckad/api:v2 .
+  podman save --format oci-archive -o /opt/course/1/api-v2.tar ckad/api:v2
+  podman run -d --name api-v2 ckad/api:v2
+  ```
+
+  Check:
+  ```bash
+  podman images ckad/api
+  tar -tf /opt/course/1/api-v2.tar | grep -E 'oci-layout|index.json'
+  podman ps --filter name=api-v2
+  podman logs api-v2          # app version v2
+  ```
+
+  The same commands work with `docker` instead of `podman`, and also as user `candidate` without `sudo` (then the image and the container are in the rootless store of `candidate`).
+
+  Why: `podman save` and `docker save` (here also podman) write the docker-archive format by default. Only `--format oci-archive` writes an OCI image layout (`oci-layout`, `index.json` and `blobs/`).

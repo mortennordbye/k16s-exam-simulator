@@ -1,0 +1,31 @@
+id: 05-rollout-undo
+title: Roll Back a Broken Rollout
+weight: 5
+context: ssh controlplane
+description: |
+  The last update of Deployment `api` in namespace `delivery` is broken: the new pods do not start.
+
+  1. Find the revision of Deployment `api` that uses image `nginx:1.27-alpine`. Write only its number to `/opt/course/5/revision.txt`.
+  2. Roll Deployment `api` back to this revision. All `3` replicas must be ready.
+  3. Change the update strategy of `api`: at most `1` extra pod during an update and `0` unavailable pods. Use whole numbers, not percent values.
+hint: "`kubectl rollout history deployment api --revision=<n>` shows the pod template of one revision. A rollback gives the old template a new revision number."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  kubectl -n delivery rollout history deployment api
+  kubectl -n delivery rollout history deployment api --revision=2
+  kubectl -n delivery rollout history deployment api --revision=3   # Image: nginx:1.27-alpine
+  echo 3 > /opt/course/5/revision.txt
+  ```
+
+  Roll back and set the strategy:
+  ```bash
+  kubectl -n delivery rollout undo deployment api --to-revision=3
+  kubectl -n delivery patch deployment api -p \
+    '{"spec":{"strategy":{"type":"RollingUpdate","rollingUpdate":{"maxSurge":1,"maxUnavailable":0}}}}'
+  kubectl -n delivery rollout status deployment api
+  kubectl -n delivery get deployment api -o jsonpath='{.spec.strategy}{"\n"}'
+  ```
+
+  Why: `rollout undo` copies the pod template of the old revision into the Deployment. That template becomes a new revision, so the old number disappears from the history. Revision 1 also used `nginx:1.27-alpine`, but the same template came back as revision 3, so only revision 3 is in the history now.
