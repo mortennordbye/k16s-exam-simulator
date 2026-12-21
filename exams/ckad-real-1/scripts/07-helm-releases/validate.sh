@@ -62,12 +62,14 @@ fi
 
 # Guard: webapp was upgraded, not uninstalled and installed again.
 # Revision 1 of the release must still be the chart 0.1.0 install from the setup.
-WEB_H=$(helm history webapp -n $NS -o json 2>/dev/null)
+WEB_H=$(helm history webapp -n $NS --max 1000 -o json 2>/dev/null)
+REV1=$(cat /var/lib/k16s-ckad/7-rev1 2>/dev/null)
 if ! python3 -c '
 import sys, json
 h = {int(x["revision"]): x for x in json.loads(sys.argv[1])}
 assert h[1]["chart"] == "webapp-0.1.0"
-' "$WEB_H" 2>/dev/null; then
+assert sys.argv[2] and h[1]["updated"] == sys.argv[2]
+' "$WEB_H" "$REV1" 2>/dev/null; then
   echo "FAIL: release webapp must be upgraded in place; its history must start with revision 1 (chart webapp-0.1.0)"
   exit 1
 fi

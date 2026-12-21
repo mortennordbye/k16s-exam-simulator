@@ -8,14 +8,14 @@ pm() {
   local store=$1 uid env
   shift
   if [[ $store == root ]]; then
-    timeout 30 podman "$@"
+    timeout 8 podman "$@"
     return
   fi
   uid=$(id -u candidate 2>/dev/null) || return 1
   [[ -d /home/candidate/.local/share/containers/storage ]] || return 1
   env=(HOME=/home/candidate)
   [[ -d /run/user/$uid ]] && env+=("XDG_RUNTIME_DIR=/run/user/$uid")
-  (cd / && timeout 30 runuser -u candidate -- env "${env[@]}" podman "$@")
+  (cd / && timeout 8 runuser -u candidate -- env "${env[@]}" podman "$@")
 }
 
 # Collect the facts from both stores first. The image ID is the digest of the image config.

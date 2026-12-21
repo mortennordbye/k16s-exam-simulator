@@ -18,7 +18,7 @@ solution: |
   ```
   The output shows which kinds have no match for the old versions. Find the current versions:
   ```bash
-  kubectl api-resources | grep -E 'deployments|ingresses|cronjobs|poddisruptionbudgets'
+  kubectl api-resources | grep -E 'deployments|ingresses'
   vi /opt/course/8/legacy.yaml
   ```
 
@@ -41,14 +41,12 @@ solution: |
                 port:
                   number: 80
     ```
-  - CronJob: `apiVersion: batch/v1`.
-  - PodDisruptionBudget: `apiVersion: policy/v1`.
 
   Apply and check:
   ```bash
   kubectl apply -f /opt/course/8/legacy.yaml
-  kubectl -n legacy get deploy,svc,ing,cronjob,pdb
+  kubectl -n legacy get deploy,svc,ing
   kubectl -n legacy rollout status deployment legacy-web
   ```
 
-  Why: `extensions/v1beta1` and `apps/v1beta1` were removed in v1.16 (Ingress in `extensions` in v1.22), `batch/v1beta1` CronJob and `policy/v1beta1` PodDisruptionBudget in v1.25. `apps/v1` makes the selector required, and `networking.k8s.io/v1` Ingress requires `pathType` and uses `service.name` and `service.port`.
+  Why: `extensions/v1beta1` and `apps/v1beta1` were removed in v1.16 (Ingress in `extensions` in v1.22). `apps/v1` makes the selector required, and `networking.k8s.io/v1` Ingress requires `pathType` and uses `service.name` and `service.port`.

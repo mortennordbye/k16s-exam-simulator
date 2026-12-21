@@ -54,34 +54,6 @@ spec:
         backend:
           serviceName: legacy-web
           servicePort: 80
----
-apiVersion: batch/v1beta1
-kind: CronJob
-metadata:
-  name: legacy-cleanup
-  namespace: legacy
-spec:
-  schedule: "*/30 * * * *"
-  jobTemplate:
-    spec:
-      template:
-        spec:
-          restartPolicy: OnFailure
-          containers:
-          - name: cleanup
-            image: busybox:1.37
-            command: ["sh", "-c", "echo cleanup done"]
----
-apiVersion: policy/v1beta1
-kind: PodDisruptionBudget
-metadata:
-  name: legacy-web
-  namespace: legacy
-spec:
-  minAvailable: 1
-  selector:
-    matchLabels:
-      app: legacy-web
 YAML
 chown -R candidate:candidate /opt/course/8
 echo "Environment ready: /opt/course/8/legacy.yaml (not applied), namespace legacy"

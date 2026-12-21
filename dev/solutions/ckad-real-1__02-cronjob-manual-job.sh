@@ -10,7 +10,7 @@ metadata:
   namespace: nightly
 spec:
   schedule: "*/30 * * * *"
-  successfulJobsHistoryLimit: 3
+  successfulJobsHistoryLimit: 5
   failedJobsHistoryLimit: 1
   jobTemplate:
     spec:

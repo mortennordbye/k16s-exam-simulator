@@ -3,13 +3,12 @@ export KUBECONFIG=/etc/kubernetes/admin.conf
 NS=legacy
 F=/opt/course/8/legacy.yaml
 
-# The file: all five objects, each in its current API version, and the API server accepts it.
+# The file: all three objects, each in its current API version, and the API server accepts it.
 kubectl apply --dry-run=server -f $F >/dev/null 2>&1 && DRY_OK=yes || DRY_OK=no
 if ! python3 -c '
 import sys, yaml
 want = {("Service", "legacy-web"): "v1", ("Deployment", "legacy-web"): "apps/v1",
-        ("Ingress", "legacy-web"): "networking.k8s.io/v1", ("CronJob", "legacy-cleanup"): "batch/v1",
-        ("PodDisruptionBudget", "legacy-web"): "policy/v1"}
+        ("Ingress", "legacy-web"): "networking.k8s.io/v1"}
 seen = {}
 for d in yaml.safe_load_all(open(sys.argv[1])):
     if isinstance(d, dict):
@@ -18,7 +17,7 @@ for k, v in want.items():
     assert seen.get(k) == v, k
 assert sys.argv[2] == "yes"
 ' "$F" "$DRY_OK" 2>/dev/null; then
-  echo "FAIL: $F must hold all five objects in current API versions and pass kubectl apply --dry-run=server"
+  echo "FAIL: $F must hold all three objects in current API versions and pass kubectl apply --dry-run=server"
   exit 1
 fi
 
@@ -60,34 +59,6 @@ assert svc["name"] == "legacy-web" and svc["port"].get("number") == 80
 assert sys.argv[2] == "yes"
 ' "$ING" "$ING_SAVED" 2>/dev/null; then
   echo "FAIL: ingress legacy-web must route path /legacy (pathType Prefix) to service legacy-web port 80, applied from $F"
-  exit 1
-fi
-
-CJ=$(kubectl -n $NS get cronjob legacy-cleanup -o json 2>/dev/null)
-CJ_SAVED=no; k16s_saved_matches $F cronjob legacy-cleanup $NS 2>/dev/null && CJ_SAVED=yes
-if ! python3 -c '
-import sys, json
-c = json.loads(sys.argv[1])["spec"]
-assert c["schedule"] == "*/30 * * * *"
-ctr = c["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]
-assert ctr["image"] == "busybox:1.37"
-assert ctr["command"] == ["sh", "-c", "echo cleanup done"]
-assert sys.argv[2] == "yes"
-' "$CJ" "$CJ_SAVED" 2>/dev/null; then
-  echo "FAIL: cronjob legacy-cleanup must exist with schedule */30 * * * * and its busybox:1.37 container, applied from $F"
-  exit 1
-fi
-
-PDB=$(kubectl -n $NS get pdb legacy-web -o json 2>/dev/null)
-PDB_SAVED=no; k16s_saved_matches $F poddisruptionbudget legacy-web $NS 2>/dev/null && PDB_SAVED=yes
-if ! python3 -c '
-import sys, json
-p = json.loads(sys.argv[1])["spec"]
-assert p.get("minAvailable") == 1 and "maxUnavailable" not in p
-assert p["selector"].get("matchLabels") == {"app": "legacy-web"}
-assert sys.argv[2] == "yes"
-' "$PDB" "$PDB_SAVED" 2>/dev/null; then
-  echo "FAIL: poddisruptionbudget legacy-web must keep minAvailable 1 for pods app=legacy-web, applied from $F"
   exit 1
 fi
 

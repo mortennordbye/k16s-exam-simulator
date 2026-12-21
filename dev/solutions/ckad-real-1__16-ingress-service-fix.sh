@@ -9,7 +9,7 @@ kubectl -n $NS patch ingress catalog --type=json \
 kubectl -n $NS expose deployment catalog --name=catalog-np --type=NodePort --port=80 --target-port=80 \
   --dry-run=client -o json | python3 -c '
 import sys, json
-s = json.load(sys.stdin); s["spec"]["ports"][0]["nodePort"] = 30180; print(json.dumps(s))' | kubectl apply -f -
+s = json.load(sys.stdin); s["spec"]["ports"][0]["nodePort"] = 30081; print(json.dumps(s))' | kubectl apply -f -
 sleep 3
 curl -s -m 3 -H "Host: catalog.ckad.local" http://127.0.0.1:30080/
-curl -s -m 3 http://127.0.0.1:30180/
+curl -s -m 3 http://127.0.0.1:30081/

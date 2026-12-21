@@ -18,10 +18,6 @@ for d in docs:
                 b = p["backend"]
                 p["pathType"] = "Prefix"
                 p["backend"] = {"service": {"name": b["serviceName"], "port": {"number": b["servicePort"]}}}
-    elif k == "CronJob":
-        d["apiVersion"] = "batch/v1"
-    elif k == "PodDisruptionBudget":
-        d["apiVersion"] = "policy/v1"
 yaml.safe_dump_all(docs, open(f, "w"), sort_keys=False)
 PY
 kubectl apply -f "$F"

@@ -65,15 +65,15 @@ if ! python3 -c '
 import sys, json
 s = json.loads(sys.argv[1])["spec"]
 assert s["type"] == "NodePort"
-assert any(p["port"] == 80 and p.get("nodePort") == 30180 for p in s["ports"])
+assert any(p["port"] == 80 and p.get("nodePort") == 30081 for p in s["ports"])
 ' "$NP" 2>/dev/null; then
-  echo "FAIL: Service catalog-np must be of type NodePort with port 80 and nodePort 30180"
+  echo "FAIL: Service catalog-np must be of type NodePort with port 80 and nodePort 30081"
   exit 1
 fi
 
-NPWEB=$(curl -s -m 3 http://127.0.0.1:30180/ 2>/dev/null)
+NPWEB=$(curl -s -m 3 http://127.0.0.1:30081/ 2>/dev/null)
 if ! grep -q 'CATALOG page' <<< "$NPWEB"; then
-  echo "FAIL: curl http://<node>:30180/ does not return the catalog page"
+  echo "FAIL: curl http://<node>:30081/ does not return the catalog page"
   exit 1
 fi
 
@@ -91,4 +91,4 @@ if [[ -z "$WANT" || "$GOT" != "$WANT" ]]; then
   exit 1
 fi
 
-echo "PASS: catalog is reachable through Ingress catalog and NodePort 30180"
+echo "PASS: catalog is reachable through Ingress catalog and NodePort 30081"

@@ -41,9 +41,9 @@ fi
 if ! python3 -c '
 import sys, json
 s = json.loads(sys.argv[1])["spec"]
-assert s.get("successfulJobsHistoryLimit") == 3 and s.get("failedJobsHistoryLimit") == 1
+assert s.get("successfulJobsHistoryLimit") == 5 and s.get("failedJobsHistoryLimit") == 1
 ' "$CJ" 2>/dev/null; then
-  echo "FAIL: CronJob report must keep 3 successful and 1 failed Job (successfulJobsHistoryLimit, failedJobsHistoryLimit)"
+  echo "FAIL: CronJob report must keep 5 successful and 1 failed Job (successfulJobsHistoryLimit, failedJobsHistoryLimit)"
   exit 1
 fi
 

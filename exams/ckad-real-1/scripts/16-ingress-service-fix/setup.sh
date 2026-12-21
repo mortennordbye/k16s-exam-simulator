@@ -3,7 +3,7 @@ set -eo pipefail
 export KUBECONFIG=/etc/kubernetes/admin.conf
 NS=catalog-web
 kubectl create namespace $NS --dry-run=client -o yaml | kubectl apply -f -
-# Remove an earlier attempt (also frees nodePort 30180).
+# Remove an earlier attempt (also frees nodePort 30081).
 kubectl -n $NS delete ingress --all --ignore-not-found >/dev/null
 kubectl -n $NS delete service --all --ignore-not-found >/dev/null
 kubectl -n $NS delete deployment catalog --ignore-not-found >/dev/null

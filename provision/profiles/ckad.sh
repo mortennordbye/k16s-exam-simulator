@@ -13,8 +13,11 @@ log_step "CKAD profile extras"
 export KUBECONFIG=/etc/kubernetes/admin.conf
 
 # ── podman + docker command ────────────────────────────────────────────────
-if ! cmd_exists podman; then
-  apt_install podman podman-docker
+# apt_install uses --no-install-recommends, so name what podman needs for rootless use
+# (uidmap, slirp4netns) and for container networks (netavark, aardvark-dns).
+PODMAN_PKGS=(podman podman-docker uidmap slirp4netns netavark aardvark-dns)
+if ! dpkg -s "${PODMAN_PKGS[@]}" >/dev/null 2>&1; then
+  apt_install "${PODMAN_PKGS[@]}"
   log_ok "podman $(podman --version | awk '{print $3}') and podman-docker installed"
 else
   log_skip "podman"

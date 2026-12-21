@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Wrong answer for ckad-real-1/08-deprecated-api: Ingress gets pathType ImplementationSpecific and
-# the PodDisruptionBudget stays at policy/v1beta1 (so kubectl apply fails for it).
-# Expected: the file check, the Ingress check and the PDB check fail; Deployment and CronJob pass.
+# Wrong answer for ckad-real-1/08-deprecated-api: Ingress gets pathType ImplementationSpecific.
+# Expected: only the Ingress check fails.
 export KUBECONFIG=/etc/kubernetes/admin.conf
 F=/opt/course/8/legacy.yaml
 python3 - "$F" <<'PY'
@@ -20,8 +19,6 @@ for d in docs:
                 b = p["backend"]
                 p["pathType"] = "ImplementationSpecific"
                 p["backend"] = {"service": {"name": b["serviceName"], "port": {"number": b["servicePort"]}}}
-    elif k == "CronJob":
-        d["apiVersion"] = "batch/v1"
 yaml.safe_dump_all(docs, open(f, "w"), sort_keys=False)
 PY
 kubectl apply -f "$F"

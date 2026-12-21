@@ -6,7 +6,7 @@ description: |
   Work in namespace `nightly`.
 
   1. Create a CronJob `report` that runs every `30` minutes. Its container uses image `busybox:1.37` and runs the command `date`.
-  2. The CronJob keeps `3` successful Jobs and `1` failed Job in its history.
+  2. The CronJob keeps `5` successful Jobs and `1` failed Job in its history.
   3. Each Job of the CronJob must stop after `40` seconds at the latest (`activeDeadlineSeconds`) and may retry `2` times (`backoffLimit`).
   4. Create a Job `report-manual` from the CronJob `report` now. The Job must complete.
 hint: "`kubectl create cronjob -h` and `kubectl create job -h`. `kubectl explain cronjob.spec --recursive` lists the fields."
@@ -23,7 +23,7 @@ solution: |
   ```yaml
   spec:
     schedule: '*/30 * * * *'
-    successfulJobsHistoryLimit: 3
+    successfulJobsHistoryLimit: 5
     failedJobsHistoryLimit: 1
     jobTemplate:
       spec:

@@ -97,4 +97,7 @@ chown -R candidate:candidate /opt/course/7
 # Two releases of chart 0.1.0. No --wait: the image pull goes on in the background.
 helm install webapp $DIR/webapp -n $NS >/dev/null
 helm install webapp-old $DIR/webapp -n $NS >/dev/null
+# Guard data: the time of revision 1, so that an uninstall plus a new install is seen.
+mkdir -p /var/lib/k16s-ckad
+helm history webapp -n $NS -o json | python3 -c 'import sys, json; print([x for x in json.load(sys.stdin) if int(x["revision"]) == 1][0]["updated"])' > /var/lib/k16s-ckad/7-rev1
 echo "Environment ready: Helm releases webapp and webapp-old in namespace releases, charts in /opt/course/7/charts"
