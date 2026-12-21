@@ -5,8 +5,8 @@ context: ssh controlplane
 description: |
   Work in namespace `storage`. The directory `/opt/course/4/data` exists on node `controlplane`.
 
-  1. Create a PersistentVolume `data-pv` with capacity `1Gi`, access mode `ReadWriteOnce`, StorageClass name `manual` and a `hostPath` at `/opt/course/4/data`.
-  2. Create a PersistentVolumeClaim `data-pvc` that requests `500Mi` with access mode `ReadWriteOnce` and StorageClass name `manual`. It must be bound to `data-pv`.
+  1. Create a PersistentVolume `storage-pv` with capacity `1Gi`, access mode `ReadWriteOnce`, StorageClass name `manual` and a `hostPath` at `/opt/course/4/data`.
+  2. Create a PersistentVolumeClaim `data-pvc` that requests `500Mi` with access mode `ReadWriteOnce` and StorageClass name `manual`. It must be bound to `storage-pv`.
   3. Create a Deployment `writer` with `1` replica and image `busybox:1.37`. It mounts the claim at `/data` and appends a line to `/data/log.txt` every `5` seconds. Its pod must run on node `controlplane`.
 hint: "The Kubernetes docs page \"Configure a Pod to Use a PersistentVolume for Storage\" has examples. `kubectl explain pod.spec.nodeSelector`."
 solution: |
@@ -20,7 +20,7 @@ solution: |
   apiVersion: v1
   kind: PersistentVolume
   metadata:
-    name: data-pv
+    name: storage-pv
   spec:
     capacity:
       storage: 1Gi
@@ -71,10 +71,10 @@ solution: |
 
   ```bash
   kubectl apply -f /root/storage.yaml
-  kubectl get pv data-pv
-  kubectl -n storage get pvc data-pvc            # STATUS Bound, VOLUME data-pv
+  kubectl get pv storage-pv
+  kubectl -n storage get pvc data-pvc            # STATUS Bound, VOLUME storage-pv
   kubectl -n storage get pods -o wide            # NODE controlplane
   tail -n 3 /opt/course/4/data/log.txt
   ```
 
-  Why: a claim binds to a PV with the same StorageClass name, a matching access mode and enough capacity. Without `storageClassName: manual` the claim does not bind to `data-pv`. A `hostPath` volume is a directory on the node where the pod runs, so the pod must run on `controlplane`. `nodeName`, `nodeSelector`, node affinity on the pod or node affinity on the PV all do that. If you delete the claim, the PV stays `Released` and does not bind again: remove `spec.claimRef` from the PV or create the PV again.
+  Why: a claim binds to a PV with the same StorageClass name, a matching access mode and enough capacity. Without `storageClassName: manual` the claim does not bind to `storage-pv`. A `hostPath` volume is a directory on the node where the pod runs, so the pod must run on `controlplane`. `nodeName`, `nodeSelector`, node affinity on the pod or node affinity on the PV all do that. If you delete the claim, the PV stays `Released` and does not bind again: remove `spec.claimRef` from the PV or create the PV again.

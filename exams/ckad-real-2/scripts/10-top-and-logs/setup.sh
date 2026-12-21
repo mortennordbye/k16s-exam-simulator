@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -eo pipefail
 export KUBECONFIG=/etc/kubernetes/admin.conf
-NS=telemetry
+NS=insights
 STATE=/var/lib/k16s-ckad
 mkdir -p $STATE /opt/course
 kubectl create namespace $NS --dry-run=client -o yaml | kubectl apply -f - >/dev/null
@@ -57,7 +57,7 @@ apiVersion: v1
 kind: Pod
 metadata:
   name: multi
-  namespace: telemetry
+  namespace: insights
   labels:
     app: multi
 spec:
@@ -94,4 +94,4 @@ spec:
         done
       done
 YAML
-echo "Environment ready: pods ingest-blue, ingest-green, ingest-red and multi in namespace telemetry"
+echo "Environment ready: pods ingest-blue, ingest-green, ingest-red and multi in namespace insights"

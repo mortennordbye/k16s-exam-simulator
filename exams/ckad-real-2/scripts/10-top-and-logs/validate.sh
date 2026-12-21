@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 export KUBECONFIG=/etc/kubernetes/admin.conf
-NS=telemetry
+NS=insights
 
 TOP=$(cat /opt/course/10/top-pod.txt 2>/dev/null)
 BUSY=$(cat /var/lib/k16s-ckad/m2-10-busy 2>/dev/null)
@@ -11,7 +11,7 @@ if got.startswith("pod/"):
     got = got[4:]
 assert sys.argv[2] and got == sys.argv[2].strip()
 ' "$TOP" "$BUSY" 2>/dev/null; then
-  echo "FAIL: /opt/course/10/top-pod.txt must hold only the name of the pod in namespace telemetry with the highest CPU use"
+  echo "FAIL: /opt/course/10/top-pod.txt must hold only the name of the pod in namespace insights with the highest CPU use"
   exit 1
 fi
 

@@ -6,7 +6,7 @@ cat <<'YAML' | kubectl apply -f -
 apiVersion: v1
 kind: PersistentVolume
 metadata:
-  name: data-pv
+  name: storage-pv
 spec:
   capacity:
     storage: 1Gi

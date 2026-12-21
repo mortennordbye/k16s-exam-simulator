@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Wrong answer for ckad-real-2/04-pv-pvc: the claim has no storageClassName. It does not bind to data-pv
+# Wrong answer for ckad-real-2/04-pv-pvc: the claim has no storageClassName. It does not bind to storage-pv
 # (the lab has no default StorageClass), so the writer pod stays Pending.
 # Expected: checks 2, 3 and 4 fail (claim bound, deployment ready, log grows).
 export KUBECONFIG=/etc/kubernetes/admin.conf
@@ -7,7 +7,7 @@ cat <<'YAML' | kubectl apply -f -
 apiVersion: v1
 kind: PersistentVolume
 metadata:
-  name: data-pv
+  name: storage-pv
 spec:
   capacity:
     storage: 1Gi

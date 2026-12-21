@@ -3,7 +3,7 @@ export KUBECONFIG=/etc/kubernetes/admin.conf
 NS=storage
 LOG=/opt/course/4/data/log.txt
 
-PV=$(kubectl get pv data-pv -o json 2>/dev/null)
+PV=$(kubectl get pv storage-pv -o json 2>/dev/null)
 [[ -n "$PV" ]] || PV='{}'
 PVC=$(kubectl -n $NS get pvc data-pvc -o json 2>/dev/null)
 [[ -n "$PVC" ]] || PVC='{}'
@@ -27,7 +27,7 @@ assert "ReadWriteOnce" in s.get("accessModes") or []
 assert s.get("storageClassName") == "manual"
 assert s["hostPath"]["path"].rstrip("/") == "/opt/course/4/data"
 ' "$PV" 2>/dev/null; then
-  echo "FAIL: PersistentVolume data-pv must have capacity 1Gi, access mode ReadWriteOnce, storageClassName manual and hostPath /opt/course/4/data"
+  echo "FAIL: PersistentVolume storage-pv must have capacity 1Gi, access mode ReadWriteOnce, storageClassName manual and hostPath /opt/course/4/data"
   exit 1
 fi
 
@@ -37,11 +37,11 @@ s = c["spec"]
 assert q(s["resources"]["requests"]["storage"]) == 500 * 2**20
 assert "ReadWriteOnce" in s.get("accessModes") or []
 assert s.get("storageClassName") == "manual"
-assert c["status"]["phase"] == "Bound" and s.get("volumeName") == "data-pv"
+assert c["status"]["phase"] == "Bound" and s.get("volumeName") == "storage-pv"
 ref = pv["spec"].get("claimRef") or {}
 assert pv["status"]["phase"] == "Bound" and ref.get("namespace") == "storage" and ref.get("name") == "data-pvc"
 ' "$PVC" "$PV" 2>/dev/null; then
-  echo "FAIL: PersistentVolumeClaim data-pvc in namespace storage must request 500Mi (ReadWriteOnce, storageClassName manual) and be Bound to data-pv"
+  echo "FAIL: PersistentVolumeClaim data-pvc in namespace storage must request 500Mi (ReadWriteOnce, storageClassName manual) and be Bound to storage-pv"
   exit 1
 fi
 
@@ -87,4 +87,4 @@ if [[ "$NODE" != controlplane || $S1 -eq 0 || $S2 -le $S1 ]]; then
   exit 1
 fi
 
-echo "PASS: data-pvc is bound to data-pv, and writer on controlplane appends to /opt/course/4/data/log.txt"
+echo "PASS: data-pvc is bound to storage-pv, and writer on controlplane appends to /opt/course/4/data/log.txt"
