@@ -43,14 +43,16 @@ else
 fi
 
 # ── Traefik Ingress controller ─────────────────────────────────────────────
+# Chart 43.3.1 = Traefik v3.8.2. Pinned: chart value names change between majors.
+TRAEFIK_CHART_VERSION="43.3.1"
 if ! helm status traefik -n traefik >/dev/null 2>&1; then
   helm repo add traefik https://traefik.github.io/charts >/dev/null 2>&1 || true
   helm repo update traefik >/dev/null
-  helm upgrade --install traefik traefik/traefik -n traefik --create-namespace \
+  helm upgrade --install traefik traefik/traefik --version "${TRAEFIK_CHART_VERSION}" -n traefik --create-namespace \
     --set ingressClass.enabled=true \
     --set ingressClass.name=traefik \
     --set ingressClass.isDefaultClass=false \
-    --set service.type=NodePort \
+    --set service.spec.type=NodePort \
     --set ports.web.nodePort=30080 \
     --set ports.websecure.nodePort=30443 \
     --wait --timeout 5m >/dev/null
