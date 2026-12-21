@@ -1,0 +1,48 @@
+id: 15-readonly-nonroot
+title: Read-only Root Filesystem for nginx
+weight: 6
+context: ssh controlplane
+description: |
+  Deployment `edge` in namespace `locked` runs nginx on port `8080` with `2` replicas.
+
+  1. Change container `edge`: it must run as a non-root user (`runAsNonRoot: true`), use a read-only root filesystem, not allow privilege escalation and drop `ALL` capabilities.
+  2. nginx must still serve on port `8080` in both replicas. Give nginx writable storage that lives only as long as the pod for the paths it must write to.
+
+  Do not change the image.
+hint: "`kubectl explain pod.spec.containers.securityContext`. When the new pods do not start, `kubectl logs` names the path that nginx cannot write. `kubectl explain pod.spec.volumes.emptyDir`."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  kubectl -n locked edit deployment edge
+  ```
+  ```yaml
+      spec:
+        containers:
+        - name: edge
+          image: nginxinc/nginx-unprivileged:1.27-alpine
+          securityContext:
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+          - name: tmp
+            mountPath: /tmp
+          - name: cache
+            mountPath: /var/cache/nginx
+        volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: cache
+          emptyDir: {}
+  ```
+  ```bash
+  kubectl -n locked rollout status deployment edge
+  kubectl -n locked logs deploy/edge
+  kubectl -n locked exec deploy/edge -- wget -qO- http://127.0.0.1:8080 | head -4
+  kubectl -n locked exec deploy/edge -- touch /etc/nginx/test   # Read-only file system
+  ```
+
+  Why: this image runs as user `101`, so `runAsNonRoot` passes. With a read-only root filesystem nginx stops with "Read-only file system" when it creates its pid file and temp files under `/tmp`. An `emptyDir` mounted there is writable and lives as long as the pod. `/var/cache/nginx` is the cache folder of nginx; an `emptyDir` there does no harm.
