@@ -161,7 +161,6 @@
   let cksProfiles = $derived(profiles.filter(p => p.startsWith('cks') && !p.startsWith('cks-real')).sort());
   // CKAD mocks (ckad-real-*) run on the same lab.
   let ckadProfiles = $derived(profiles.filter(p => p.startsWith('ckad-real')).sort());
-  function weightPct(q) { return Math.round((q.weight / (totalPoints || 1)) * 100); }
 
   function labelFor(p, group) {
     const sorted = [...group].sort();
@@ -587,9 +586,6 @@
                 </div>
                 <h2 class="text-base font-semibold text-[#eef0f5]">{currentQuestion.title}</h2>
               </div>
-              <span class="shrink-0 text-xs bg-[#4a5169] text-slate-300 px-2 py-1 rounded font-mono" title="{currentQuestion.weight} points">
-                Weight {weightPct(currentQuestion)}%
-              </span>
             </div>
 
             {#if currentQuestion.context}
@@ -835,7 +831,7 @@
           <div class="flex-1 min-w-0">
             <div class="text-sm text-slate-300">{q.title}</div>
             <div class="text-xs text-slate-500 mt-0.5">
-              {unavailable ? 'Unavailable in lightweight mode — excluded from scoring' : `Weight ${weightPct(q)}%` + (p?.checks_total ? ` · ${p.checks_passed}/${p.checks_total} checks` : '') + (p?.presses ? ` · ${p.presses} ${p.presses === 1 ? 'press' : 'presses'}` : '')}
+              {unavailable ? 'Unavailable in lightweight mode — excluded from scoring' : [p?.checks_total && `${p.checks_passed}/${p.checks_total} checks`, p?.presses && `${p.presses} ${p.presses === 1 ? 'press' : 'presses'}`].filter(Boolean).join(' · ')}
             </div>
             {#if p?.presses > 1}
               <div class="text-xs text-slate-500">1st press {p.first_status === 'passed' ? 'passed' : `${p.first_passed}/${p.first_total} checks`}</div>

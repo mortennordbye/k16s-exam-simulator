@@ -1,0 +1,41 @@
+id: 13-sa-view-automount
+title: ServiceAccount with Read Access and No Token
+weight: 6
+context: ssh controlplane
+description: |
+  Deployment `auditor` in namespace `auditing` runs with the `default` ServiceAccount.
+
+  1. Create a ServiceAccount `auditor-sa` in namespace `auditing`. It must not mount an API token into pods automatically.
+  2. Create a RoleBinding `auditor-view` in namespace `auditing` that gives `auditor-sa` the existing ClusterRole `view`. The access must be valid only in namespace `auditing`.
+  3. Change Deployment `auditor` to use `auditor-sa`. Its new pod must have no API token mounted.
+
+  Do not create a ClusterRoleBinding.
+hint: "`kubectl create serviceaccount -h`, `kubectl create rolebinding -h`, `kubectl set serviceaccount -h`. `kubectl explain serviceaccount.automountServiceAccountToken`."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  vim sa.yaml
+  ```
+
+  Write this to `sa.yaml`:
+  ```yaml
+  apiVersion: v1
+  kind: ServiceAccount
+  metadata:
+    name: auditor-sa
+    namespace: auditing
+  automountServiceAccountToken: false
+  ```
+  ```bash
+  kubectl apply -f sa.yaml
+  kubectl -n auditing create rolebinding auditor-view --clusterrole=view --serviceaccount=auditing:auditor-sa
+  kubectl auth can-i list pods -n auditing --as=system:serviceaccount:auditing:auditor-sa    # yes
+  kubectl auth can-i list pods -n default --as=system:serviceaccount:auditing:auditor-sa     # no
+  kubectl auth can-i create pods -n auditing --as=system:serviceaccount:auditing:auditor-sa  # no
+  kubectl -n auditing set serviceaccount deployment auditor auditor-sa
+  kubectl -n auditing rollout status deployment auditor
+  kubectl -n auditing exec deploy/auditor -- ls /var/run/secrets/kubernetes.io/serviceaccount   # No such file or directory
+  ```
+
+  Why: a RoleBinding can refer to a ClusterRole. The permissions then apply only in the namespace of the RoleBinding. A ClusterRoleBinding would give `view` in all namespaces. `automountServiceAccountToken: false` on the ServiceAccount stops the token volume for every pod that uses it. The same field in the pod spec (`spec.template.spec.automountServiceAccountToken: false`) also works, but `true` in the pod spec overrides the ServiceAccount.

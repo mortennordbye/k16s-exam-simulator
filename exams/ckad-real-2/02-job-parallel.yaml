@@ -1,0 +1,45 @@
+id: 02-job-parallel
+title: Create a Job that Runs Pods in Parallel
+weight: 5
+context: ssh controlplane
+description: |
+  Work in namespace `batch-jobs`.
+
+  1. Create a Job `checksum`. Its container uses image `busybox:1.37` and runs the command `sh -c "echo checksum ok; sleep 2"`.
+  2. The Job must finish `6` pods with success, run `2` pods at the same time and retry at most `3` times.
+  3. Kubernetes must delete the Job automatically `86400` seconds (24 hours) after it finishes.
+  4. The Job must complete.
+hint: "`kubectl create job -h` makes a start. `kubectl explain job.spec` lists the fields."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  kubectl -n batch-jobs create job checksum --image=busybox:1.37 --dry-run=client -o yaml \
+    -- sh -c "echo checksum ok; sleep 2" > /root/checksum.yaml
+  vim /root/checksum.yaml
+  ```
+
+  Add the fields under the Job `spec`:
+  ```yaml
+  spec:
+    completions: 6
+    parallelism: 2
+    backoffLimit: 3
+    ttlSecondsAfterFinished: 86400
+    template:
+      spec:
+        containers:
+        - name: checksum
+          image: busybox:1.37
+          command: ["sh", "-c", "echo checksum ok; sleep 2"]
+        restartPolicy: Never
+  ```
+
+  ```bash
+  kubectl apply -f /root/checksum.yaml
+  kubectl -n batch-jobs get pods -l job-name=checksum -w      # 2 run at the same time
+  kubectl -n batch-jobs wait --for=condition=complete job/checksum --timeout=120s
+  kubectl -n batch-jobs get job checksum                       # COMPLETIONS 6/6
+  ```
+
+  Why: `completions` is the number of pods that must succeed, `parallelism` is the number of pods that run at the same time, `backoffLimit` is the number of retries before the Job fails. `ttlSecondsAfterFinished` lets the TTL controller delete the Job and its pods that many seconds after the Job finishes. A small value deletes the Job before you check it.

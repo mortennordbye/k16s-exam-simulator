@@ -1,0 +1,48 @@
+id: 03-init-container
+title: Prepare Content with an Init Container
+weight: 5
+context: ssh controlplane
+description: |
+  Deployment `portal` in namespace `bootstrap` has one container `nginx`. It serves the default nginx page.
+
+  1. Add a volume `site` of type `emptyDir` to the Deployment.
+  2. Add an init container `fetch` with image `busybox:1.37`. It runs once before container `nginx` starts and writes the text `portal ready` to the file `index.html` in volume `site`.
+  3. Mount volume `site` at `/usr/share/nginx/html` in container `nginx`. The pod must be ready and answer with `portal ready` on port `80`.
+
+  Do not change the image of container `nginx`.
+hint: "`kubectl explain deployment.spec.template.spec.initContainers` lists the fields. `kubectl get pod -o wide` shows the pod IP for a `curl`."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  kubectl -n bootstrap edit deployment portal
+  ```
+
+  Add the volume, the init container and the mount:
+  ```yaml
+      spec:
+        initContainers:
+        - name: fetch
+          image: busybox:1.37
+          command: ["sh", "-c", "echo 'portal ready' > /work/index.html"]
+          volumeMounts:
+          - name: site
+            mountPath: /work
+        containers:
+        - name: nginx
+          image: nginx:1.27-alpine        # stays as it is
+          volumeMounts:
+          - name: site
+            mountPath: /usr/share/nginx/html
+        volumes:
+        - name: site
+          emptyDir: {}
+  ```
+
+  ```bash
+  kubectl -n bootstrap rollout status deployment portal
+  kubectl -n bootstrap get pod -l app=portal -o wide
+  curl -s http://<pod-ip>/                  # portal ready
+  ```
+
+  Why: an init container runs to the end before the app containers start. Only files in a shared volume stay for the other containers: the file system of the init container itself is gone when it ends. The mount path in `fetch` can be any path, only the volume must be the same. A native sidecar (`restartPolicy: Always`) is not what the task asks for: it keeps running, and this command would end and restart again and again.

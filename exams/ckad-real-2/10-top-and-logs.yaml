@@ -1,0 +1,31 @@
+id: 10-top-and-logs
+title: Find the Busiest Pod and Save Container Logs
+weight: 5
+context: ssh controlplane
+description: |
+  Namespace `insights` has the pods `ingest-blue`, `ingest-green`, `ingest-red` and `multi`. The metrics server is installed.
+
+  1. Find the pod in namespace `insights` that uses the most CPU. Write only its name to `/opt/course/10/top-pod.txt`.
+  2. Pod `multi` has two containers. Write the logs of container `audit` to `/opt/course/10/audit.log`.
+
+  Do not delete or change the pods.
+hint: "`kubectl top pod -h` and `kubectl logs -h`."
+solution: |
+  ```bash
+  ssh controlplane
+  kubectl top pod -n insights --sort-by=cpu
+  ```
+
+  Write the name of the first pod in the list (the one with the highest CPU), for example:
+  ```bash
+  echo ingest-red > /opt/course/10/top-pod.txt
+  ```
+
+  Save the logs of container `audit` only:
+  ```bash
+  kubectl -n insights get pod multi -o jsonpath='{.spec.containers[*].name}'
+  kubectl -n insights logs multi -c audit > /opt/course/10/audit.log
+  head /opt/course/10/audit.log
+  ```
+
+  Why: `kubectl top` reads the current use from the metrics server; `--sort-by=cpu` puts the highest first. The busy pod is chosen at random by the setup, so read the value, do not guess. Without `-c`, `kubectl logs` takes the default container (here `app`), and `--all-containers` mixes the lines of both containers.

@@ -1,0 +1,32 @@
+id: 14-requests-node-capacity
+title: Resource Requests from Node Capacity
+weight: 6
+context: ssh controlplane
+description: |
+  Deployment `batch-worker` in namespace `capacity` runs on node `node02` only. It has `0` replicas and no resource settings.
+
+  1. Write the allocatable memory of node `node02`, as `kubectl` shows it, to the file `/opt/course/14/node02-memory.txt`.
+  2. Change container `worker` of the Deployment: each pod must request one tenth of the allocatable memory of `node02`, rounded down to whole `Mi` (example: an allocatable memory of `2000000Ki` gives `195Mi`). Request `100m` CPU.
+  3. Scale the Deployment to `4` replicas. All `4` pods must run on `node02`.
+
+  Do not change the image or the node selector of `batch-worker`.
+hint: "`kubectl describe node node02`, `kubectl set resources -h`, `kubectl scale -h`."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  kubectl get node node02 -o jsonpath='{.status.allocatable.memory}'; echo
+  ```
+  The output is for example `8029532Ki` (your value can differ).
+  ```bash
+  mkdir -p /opt/course/14
+  kubectl get node node02 -o jsonpath='{.status.allocatable.memory}' > /opt/course/14/node02-memory.txt
+  echo $(( 8029532 / 1024 / 10 ))    # Ki -> Mi, then one tenth, rounded down: 784
+  kubectl -n capacity set resources deployment batch-worker -c worker \
+    --requests=cpu=100m,memory=784Mi
+  kubectl -n capacity scale deployment batch-worker --replicas=4
+  kubectl -n capacity rollout status deployment batch-worker
+  kubectl -n capacity get pods -o wide    # 4 pods on node02
+  ```
+
+  Why: Allocatable is Capacity minus what the kubelet keeps for the system and for eviction. The scheduler uses Allocatable, so requests are planned against it. One tenth of Capacity is a little more than one tenth of Allocatable, so a value from the Capacity line is wrong.

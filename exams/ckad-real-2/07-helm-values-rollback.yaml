@@ -1,0 +1,47 @@
+id: 07-helm-values-rollback
+title: Helm Values and Rollback
+weight: 4
+context: ssh controlplane
+description: |
+  Namespace `charts` has three Helm releases of the chart `/opt/course/7/charts/webpage`: `alpha`, `beta` and `gamma`.
+
+  1. One release was installed with the value `message=maintenance`. Write its release name to `/opt/course/7/release.txt`.
+  2. Upgrade the release `alpha` with the values file `/opt/course/7/values-prod.yaml`.
+  3. Roll back the release `beta` to revision `1`.
+
+  Do not uninstall any release. Do not change releases other than `alpha` and `beta`.
+hint: "`helm list`, `helm get values`, `helm history`, `helm upgrade -h` and `helm rollback -h`."
+solution: |
+  ```bash
+  ssh controlplane
+  helm list -n charts
+  ```
+
+  Find the release with `message=maintenance`:
+  ```bash
+  helm get values alpha -n charts
+  helm get values beta -n charts
+  helm get values gamma -n charts
+  echo gamma > /opt/course/7/release.txt
+  ```
+
+  Upgrade `alpha` with the values file:
+  ```bash
+  cat /opt/course/7/values-prod.yaml
+  helm upgrade alpha /opt/course/7/charts/webpage -n charts -f /opt/course/7/values-prod.yaml
+  ```
+
+  Roll back `beta`:
+  ```bash
+  helm history beta -n charts
+  helm rollback beta 1 -n charts
+  helm history beta -n charts
+  ```
+
+  Check the result:
+  ```bash
+  helm list -n charts
+  kubectl -n charts get deploy,pods
+  ```
+
+  Why: `helm get values` shows only the values that were set at install or upgrade time, so it finds `message=maintenance`. `helm rollback` does not delete revision 2: it adds revision 3 with the chart and values of revision 1 (description `Rollback to 1`). Revision 2 of `beta` had `replicaCount=0`, so the rollback brings the pod back.

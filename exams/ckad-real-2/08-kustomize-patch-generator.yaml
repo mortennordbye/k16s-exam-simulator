@@ -1,0 +1,69 @@
+id: 08-kustomize-patch-generator
+title: Kustomize Patch and ConfigMap Generator
+weight: 5
+context: ssh controlplane
+description: |
+  The directory `/opt/course/8/base/` holds a Kustomize base with Deployment `catalog` and Service `catalog`. The Deployment reads its environment from ConfigMap `catalog-config`, which the base does not contain.
+
+  1. Create the overlay `/opt/course/8/overlays/staging/kustomization.yaml`. It uses the base and:
+     - sets the namespace `kust-stage`
+     - uses a patch to set the memory limit of container `catalog` to `256Mi`
+     - uses a `configMapGenerator` to create ConfigMap `catalog-config` with the literal `MODE=staging`
+  2. Apply the overlay to the cluster with `kubectl apply -k`. Deployment `catalog` must run `1` ready pod that has `MODE=staging` in its environment.
+
+  Do not change the files in `/opt/course/8/base/`. Namespace `kust-stage` exists.
+hint: "`kubectl kustomize <dir>` shows the result before you apply it. Kustomize docs: `patches` and `configMapGenerator`."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  mkdir -p /opt/course/8/overlays/staging
+  vim /opt/course/8/overlays/staging/kustomization.yaml
+  ```
+
+  ```yaml
+  apiVersion: kustomize.config.k8s.io/v1beta1
+  kind: Kustomization
+  resources:
+  - ../../base
+  namespace: kust-stage
+  patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: catalog
+      spec:
+        template:
+          spec:
+            containers:
+            - name: catalog
+              resources:
+                limits:
+                  memory: 256Mi
+  configMapGenerator:
+  - name: catalog-config
+    literals:
+    - MODE=staging
+  ```
+
+  A JSON 6902 patch works too:
+  ```yaml
+  patches:
+  - target:
+      kind: Deployment
+      name: catalog
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/memory
+        value: 256Mi
+  ```
+
+  ```bash
+  kubectl kustomize /opt/course/8/overlays/staging
+  kubectl apply -k /opt/course/8/overlays/staging
+  kubectl -n kust-stage get deploy,cm,pods
+  kubectl -n kust-stage exec deploy/catalog -- env | grep MODE
+  ```
+
+  Why: the generator adds a hash of the content to the ConfigMap name (`catalog-config-<hash>`) and Kustomize changes the `envFrom` reference in the Deployment to that name. When the data changes, the name changes too, so the Deployment rolls out new pods with the new values.

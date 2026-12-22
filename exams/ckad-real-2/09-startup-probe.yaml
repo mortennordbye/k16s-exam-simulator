@@ -1,0 +1,36 @@
+id: 09-startup-probe
+title: Add a Startup Probe to a Slow Application
+weight: 5
+context: ssh controlplane
+description: |
+  Deployment `legacy-app` in namespace `slowstart` needs about `60` seconds to start. Its pod restarts again and again.
+
+  1. Add a startup probe to container `app`: it runs the command `cat /tmp/healthy`, every `10` seconds, with a failure threshold of `12`.
+  2. The pod of `legacy-app` must become ready and run without restarts.
+
+  Do not change the liveness probe, the image or the command.
+hint: "`kubectl describe pod` and `kubectl get events` show why the container restarts. `kubectl explain pod.spec.containers.startupProbe`."
+solution: |
+  ```bash
+  ssh controlplane
+  kubectl -n slowstart get pods
+  kubectl -n slowstart describe pod -l app=legacy-app | grep -A5 -i liveness
+  kubectl -n slowstart edit deployment legacy-app
+  ```
+
+  Add the startup probe to container `app`, next to the liveness probe:
+  ```yaml
+          startupProbe:
+            exec:
+              command: ["cat", "/tmp/healthy"]
+            periodSeconds: 10
+            failureThreshold: 12
+  ```
+
+  Check (the new pod needs about 60 seconds):
+  ```bash
+  kubectl -n slowstart rollout status deployment legacy-app
+  kubectl -n slowstart get pods
+  ```
+
+  Why: the liveness probe starts at once and fails 3 times in 15 seconds, so the kubelet kills the container before it is ready. A startup probe holds back the liveness and readiness probes until it passes once. With `periodSeconds: 10` and `failureThreshold: 12` the application has up to 120 seconds to start. After that the liveness probe works as before.

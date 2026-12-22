@@ -379,7 +379,11 @@ func recordBaseline(db *sql.DB, examDir, profile, sessionID, id string) {
 		return
 	}
 	r := runValidate(context.Background(), script)
-	if len(r.FailedSites) > 0 {
-		setBaseline(db, sessionID, id, r.FailedSites)
+	// Sites a timed-out run did not reach are kept in the baseline too:
+	// they are most likely work items, and dropping them would make them
+	// worth nothing.
+	sites := append(append([]int{}, r.FailedSites...), r.Unreached...)
+	if len(sites) > 0 {
+		setBaseline(db, sessionID, id, sites)
 	}
 }

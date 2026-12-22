@@ -1,0 +1,60 @@
+id: 05-blue-green
+title: Blue/Green Switch with a Service Selector
+weight: 6
+context: ssh controlplane
+description: |
+  In namespace `bluegreen`, Deployment `shop-blue` runs `3` replicas of the current version. Service `shop` sends traffic to its pods. ConfigMap `shop-green` holds the page of the new version.
+
+  1. Create a Deployment `shop-green` with `3` replicas like `shop-blue`, but with the selector and pod labels `app=shop` and `color=green`. Its pods serve the page from ConfigMap `shop-green`.
+  2. When all pods of `shop-green` are ready, change Service `shop` so that it selects the pods with the labels `app=shop` and `color=green`. All requests to `shop` must go to `shop-green`.
+  3. Scale Deployment `shop-blue` to `0` replicas.
+
+  Do not delete Deployment `shop-blue` or Service `shop`.
+hint: "Start from `kubectl get deployment shop-blue -o yaml`. `kubectl get endpointslices -l kubernetes.io/service-name=shop` shows the pods behind the Service."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  kubectl -n bluegreen get deploy,svc,cm --show-labels
+  kubectl -n bluegreen get deployment shop-blue -o yaml > /root/green.yaml
+  vim /root/green.yaml
+  ```
+
+  Change name, labels and ConfigMap. Remove `status`, `uid`, `resourceVersion` and `creationTimestamp`:
+  ```yaml
+  apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    name: shop-green
+    namespace: bluegreen
+  spec:
+    replicas: 3
+    selector:
+      matchLabels: {app: shop, color: green}
+    template:
+      metadata:
+        labels: {app: shop, color: green}
+      spec:
+        containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          volumeMounts:
+          - name: html
+            mountPath: /usr/share/nginx/html
+        volumes:
+        - name: html
+          configMap:
+            name: shop-green
+  ```
+
+  ```bash
+  kubectl apply -f /root/green.yaml
+  kubectl -n bluegreen rollout status deployment shop-green
+  kubectl -n bluegreen patch service shop -p '{"spec":{"selector":{"app":"shop","color":"green"}}}'
+  kubectl -n bluegreen scale deployment shop-blue --replicas=0
+  kubectl -n bluegreen get endpointslices -l kubernetes.io/service-name=shop
+  kubectl -n bluegreen run curl --rm -it --restart=Never --image=busybox:1.37 -- \
+    sh -c 'for i in $(seq 10); do wget -qO- shop; done'
+  ```
+
+  Why: the Service keeps its name and ClusterIP, only the selector changes, so clients switch from blue to green at once. A strategic merge patch keeps the key `app` and changes only `color`. `kubectl set selector` replaces the whole selector, so `kubectl set selector service shop color=green` drops `app=shop`. `shop-blue` with 0 replicas stays for a fast way back.

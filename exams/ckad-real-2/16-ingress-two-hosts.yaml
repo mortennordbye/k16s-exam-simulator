@@ -1,0 +1,62 @@
+id: 16-ingress-two-hosts
+title: Fix and Extend an Ingress with Two Hosts
+weight: 10
+context: ssh controlplane
+description: |
+  Namespace `portal` has the Services `docs` (port `80`), `status` (port `8080`) and `fallback` (port `80`), and the Ingress `portal` (IngressClass `traefik`). The Ingress controller listens on port `30080` of every node. At the moment `curl -H "Host: docs.ckad.local" http://127.0.0.1:30080/guide/intro` returns `404`.
+
+  Change the Ingress `portal`:
+
+  1. Path `/guide` of host `docs.ckad.local` must also match all paths below it, for example `/guide/intro`. It goes to Service `docs` on port `80`.
+  2. Add host `status.ckad.local`: path `/` and all paths below it go to Service `status` on port `8080`.
+  3. Requests that match no rule go to Service `fallback` on port `80` (default backend of the Ingress).
+
+  Note: the Ingress controller of this lab (Traefik) does not use the default backend of an Ingress that also has rules. A request that matches no rule still returns `404` here. Check this part with `kubectl describe ingress`.
+
+  Do not change the Services.
+hint: "`kubectl explain ingress.spec` and `kubectl describe ingress`. Test with `curl -H \"Host: ...\" http://127.0.0.1:30080/...`."
+solution: |
+  ```bash
+  ssh controlplane
+  sudo -i
+  kubectl -n portal get ingress portal -o yaml
+  kubectl -n portal get svc
+  kubectl -n portal edit ingress portal
+  ```
+  ```yaml
+  spec:
+    ingressClassName: traefik
+    defaultBackend:
+      service:
+        name: fallback
+        port:
+          number: 80
+    rules:
+    - host: docs.ckad.local
+      http:
+        paths:
+        - path: /guide
+          pathType: Prefix
+          backend:
+            service:
+              name: docs
+              port:
+                number: 80
+    - host: status.ckad.local
+      http:
+        paths:
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: status
+              port:
+                number: 8080
+  ```
+  ```bash
+  curl -H "Host: docs.ckad.local" http://127.0.0.1:30080/guide/intro    # DOCS page
+  curl -H "Host: status.ckad.local" http://127.0.0.1:30080/health       # STATUS page
+  kubectl -n portal describe ingress portal                             # Default backend: fallback:80
+  ```
+
+  Why: pathType `Exact` matches only the path itself; `Prefix` matches the path and every path below it (by `/` elements). The backend port is the Service port (`8080`), not the container port. `spec.defaultBackend` takes every request that no rule matches: an unknown host, or a known host with a path that has no rule. The Traefik version of this lab ignores the field when the Ingress has rules, so only the object is graded, not a request.
