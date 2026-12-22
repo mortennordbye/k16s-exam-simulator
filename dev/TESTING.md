@@ -227,3 +227,40 @@ Found and fixed during the test:
 - Traefik chart 43 rejects `service.type`: it is `service.spec.type`. The chart version is pinned.
 - `k16s_saved_matches` failed when the dry-run printed an API server warning before the JSON (task 08
   keeps the deprecated `kubernetes.io/ingress.class` annotation). The helper now parses from the first `{`.
+
+## CKAD Mock 2 (ckad-real-2)
+
+Source: `ckad/plans/02-ckad-mock-2.md` in the Kubestronaut folder. 17 tasks, weights 100, new scenarios for the
+most reported task types. Tested on 2026-12-22 on the same lab as Mock 1 (v1.37.4, Traefik v3.8.2), with the
+same method. All 17 OK. Each wrong answer failed exactly the checks named in its `dev/wrong/` header.
+
+| Task | Checks | Before | Wrong answer fails |
+|---|---|---|---|
+| 01-image-build-tags | 4 | 3/4 fail | build arg not passed: 2, 4 |
+| 02-job-parallel | 4 | 4/4 fail | completions and parallelism swapped, no TTL: 2, 3, 4 |
+| 03-init-container | 5 | 4/5 fail | nginx does not mount the volume: 2, 5 |
+| 04-pv-pvc | 4 | 4/4 fail | claim without storageClassName: 2, 3, 4 |
+| 05-blue-green | 4 | 4/4 fail | selector replaced, blue deleted: 2, 4 |
+| 06-rolling-update-percent | 4 | 4/4 fail | whole numbers, container not renamed: 1, 2 |
+| 07-helm-values-rollback | 6 | 5/6 fail | `--set` in place of the values file, upgrade in place of rollback: 2, 3, 4 |
+| 08-kustomize-patch-generator | 5 | 4/5 fail | ConfigMap made by hand: 3, 4 |
+| 09-startup-probe | 4 | 2/4 fail | initialDelaySeconds on the liveness probe: 1, 2, 3 |
+| 10-top-and-logs | 3 | 3/3 fail | logs of all containers: 3 |
+| 11-deprecated-cronjob-hpa | 4 | 3/4 fail | HPA as autoscaling/v1: 1, 3 |
+| 12-config-secret-volumes | 5 | 4/5 fail | defaultMode decimal 400: 2, 4 |
+| 13-sa-view-automount | 6 | 5/6 fail | ClusterRoleBinding: 2, 4 |
+| 14-requests-node-capacity | 4 | 4/4 fail | capacity in place of allocatable: 1, 2 |
+| 15-readonly-nonroot | 5 | 4/5 fail | no emptyDir: 3, 4 |
+| 16-ingress-two-hosts | 6 | 5/6 fail | pathType Exact: 2, 5 |
+| 17-netpol-write | 8 | 7/8 fail | namespaceSelector and podSelector in one item: 1, 3, 4, 5 |
+
+End to end in real exam mode: all solutions 100/100, then no work on the same (solved) cluster 0/100. All
+setups and baselines took about 80 s.
+
+Found and fixed during the test:
+- Traefik v3.8.2 ignores `spec.defaultBackend` when the Ingress also has rules: it returns 404. Task 16 keeps the
+  default backend but grades only the Ingress object, and the task text says so.
+
+Findings:
+- `kubectl top` works for pods on the LXC workers. node02 capacity (8113500Ki) is more than allocatable (8011100Ki).
+- The exam UI no longer shows the task weight, like the real exam. Scoring still uses the weights.

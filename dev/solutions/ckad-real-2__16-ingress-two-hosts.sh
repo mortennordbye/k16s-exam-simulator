@@ -40,4 +40,4 @@ YAML
 sleep 5
 curl -s -m 3 -H "Host: docs.ckad.local" http://127.0.0.1:30080/guide/intro
 curl -s -m 3 -H "Host: status.ckad.local" http://127.0.0.1:30080/health
-curl -s -m 3 -H "Host: other.ckad.local" http://127.0.0.1:30080/
+kubectl -n portal describe ingress portal | grep -i "default backend"

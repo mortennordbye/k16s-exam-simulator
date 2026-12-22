@@ -40,13 +40,12 @@ assert DB.get("name") == "fallback" and (DB.get("port") or {}).get("number") == 
 fi
 
 get() { curl -s -m 3 -H "Host: $1" "$URL$2" 2>/dev/null; }
-# Traefik needs a moment to load a changed Ingress: wait up to about 12 s for the three answers.
+# Traefik needs a moment to load a changed Ingress: wait up to about 12 s for the two answers.
 if ipy 'assert PATHS'; then
   for _ in 1 2 3 4 5 6; do
     [[ $SECONDS -lt 20 ]] || break
     grep -q 'DOCS page' <<< "$(get docs.ckad.local /guide/intro)" &&
-      grep -q 'STATUS page' <<< "$(get status.ckad.local /)" &&
-      grep -q 'FALLBACK page' <<< "$(get nothing.ckad.local /)" && break
+      grep -q 'STATUS page' <<< "$(get status.ckad.local /)" && break
     sleep 2
   done
 fi
@@ -63,11 +62,8 @@ if ! { grep -q 'STATUS page' <<< "$R3" && grep -q 'STATUS page of portal, path /
   exit 1
 fi
 
-R5=$(get nothing.ckad.local /); R6=$(get docs.ckad.local /other)
-if ! { grep -q 'FALLBACK page' <<< "$R5" && grep -q 'FALLBACK page' <<< "$R6"; }; then
-  echo "FAIL: requests that match no rule (an unknown host, or docs.ckad.local/other) do not return the fallback page"
-  exit 1
-fi
+# No live check of the default backend: Traefik ignores spec.defaultBackend when the Ingress also has rules
+# (404, tested with v3.8.2). Check 3 grades the field.
 
 SVC=$(kubectl -n $NS get service docs status fallback -o json 2>/dev/null)
 [[ -n "$SVC" ]] || SVC='{"items":[]}'
@@ -83,4 +79,4 @@ assert got == {"docs": ({"app": "docs"}, [(80, 80)]), "status": ({"app": "status
   exit 1
 fi
 
-echo "PASS: Ingress portal routes docs.ckad.local/guide/*, status.ckad.local and the default backend fallback through Traefik"
+echo "PASS: Ingress portal routes docs.ckad.local/guide/*, status.ckad.local through Traefik, and has the default backend fallback"
