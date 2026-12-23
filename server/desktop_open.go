@@ -30,6 +30,13 @@ func allowedDocURL(raw string) bool {
 	return desktopDocHosts[u.Hostname()]
 }
 
+// desktopInstalled reports whether provision/desktop.sh ran on this machine.
+// Lightweight mode never installs the desktop, laptop mode only with --desktop.
+func desktopInstalled() bool {
+	_, err := os.Stat("/usr/local/bin/k16s-desktop-start")
+	return err == nil
+}
+
 func desktopBrowser() string {
 	for _, p := range []string{"/snap/bin/firefox", "/usr/bin/firefox-esr", "/usr/bin/firefox"} {
 		if _, err := os.Stat(p); err == nil {
