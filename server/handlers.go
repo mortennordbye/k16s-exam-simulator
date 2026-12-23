@@ -49,6 +49,7 @@ func handleStatus(db *sql.DB, questions map[string][]Question, mode string) http
 			"session":  session,
 			"profiles": profiles,
 			"mode":     mode,
+			"desktop":  desktopInstalled(),
 		})
 	}
 }

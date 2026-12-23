@@ -55,8 +55,8 @@
     pollTimer = setInterval(tick, 3000);
   }
   let terminalIframe = $state(null);
-  let rightPanel = $state('desktop'); // terminal | desktop (CKS hub: desktop first, like the real exam)
-  let desktopLoaded = $state(true);
+  let rightPanel = $state('terminal'); // terminal | desktop
+  let hasDesktop = $state(false); // from /api/status: false in lightweight mode and in laptop mode without --desktop
 
   // CKS hub: click-to-copy, like the real exam. Sends text to the noVNC
   // desktop clipboard (same-origin iframe) and to the Mac clipboard.
@@ -105,7 +105,6 @@
 
   function selectPanel(p) {
     rightPanel = p;
-    if (p === 'desktop') desktopLoaded = true;
   }
 
   // CKS hub: a Quick Reference link opens in Firefox inside the remote desktop,
@@ -253,6 +252,8 @@
       const status = await api.get('/api/status');
       profiles = status.profiles ?? [];
       mode = status.mode ?? 'heavy';
+      hasDesktop = status.desktop ?? false;
+      if (hasDesktop) rightPanel = 'desktop'; // CKS hub: desktop first, like the real exam
       const real = profiles.filter(p => p.startsWith('cks-real')).sort();
       profile = real[0] ?? 'cks';
       if (status.session) {
@@ -518,7 +519,7 @@
 
     <p class="text-slate-500 text-xs">
       Open the <a href="/terminal/" target="_blank" class="text-slate-400 hover:text-slate-300 underline">terminal</a>
-      or the <a href="/desktop/vnc.html?autoconnect=true&resize=scale&reconnect=true&path=desktop/websockify" target="_blank" class="text-slate-400 hover:text-slate-300 underline">desktop</a>
+      {#if hasDesktop}or the <a href="/desktop/vnc.html?autoconnect=true&resize=scale&reconnect=true&path=desktop/websockify" target="_blank" class="text-slate-400 hover:text-slate-300 underline">desktop</a>{/if}
       before starting.
     </p>
   </div>
@@ -748,12 +749,14 @@
               ? 'bg-[#3b82f6] text-white'
               : 'bg-[#4a5169] text-slate-400 hover:text-slate-200'}"
           >Terminal</button>
+          {#if hasDesktop}
           <button
             onclick={() => selectPanel('desktop')}
             class="px-3 py-1 rounded text-xs font-medium transition-colors {rightPanel === 'desktop'
               ? 'bg-[#3b82f6] text-white'
               : 'bg-[#4a5169] text-slate-400 hover:text-slate-200'}"
           >Desktop</button>
+          {/if}
         </div>
 
         <div class="flex-1 relative {dragging ? 'pointer-events-none' : ''}">
@@ -762,7 +765,7 @@
             src="/terminal/"
             title="Terminal"
             class="absolute inset-0 w-full h-full border-0"
-            style={rightPanel === 'terminal' ? '' : 'display:none'}
+            style={rightPanel === 'terminal' ? '' : 'visibility:hidden'}
             onload={() => {
               const win = terminalIframe?.contentWindow;
               if (!win) return;
@@ -778,12 +781,12 @@
             }}
           ></iframe>
 
-          {#if desktopLoaded}
+          {#if hasDesktop}
             <iframe
               src="/desktop/vnc.html?autoconnect=true&resize=remote&reconnect=true&path=desktop/websockify"
               title="Desktop"
               class="absolute inset-0 w-full h-full border-0"
-              style={rightPanel === 'desktop' ? '' : 'display:none'}
+              style={rightPanel === 'desktop' ? '' : 'visibility:hidden'}
             ></iframe>
           {/if}
         </div>

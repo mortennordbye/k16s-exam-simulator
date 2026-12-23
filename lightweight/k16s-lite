@@ -176,7 +176,7 @@ provision_metrics_server() {
 }
 
 provision_node_ssh() {
-  log_step "SSH server on worker nodes"
+  log_step "SSH server on all nodes"
   # Same reasoning and same fix as provision/node-ssh.sh (PR #4): the kind
   # node image ships the OpenSSH client only. Run from the host instead of
   # incus exec, since that's what can reach worker containers here.
@@ -220,11 +220,12 @@ EOF
 
   local names=() pids=()
   while IFS= read -r n; do names+=("${n}"); done < <(worker_docker_names)
+  names+=("${CP}") # the tasks say "ssh controlplane"
   for n in "${names[@]}"; do
     install_one "${n}" &
     pids+=($!)
   done
-  for p in "${pids[@]}"; do wait "${p}" || die "sshd install failed on a worker"; done
+  for p in "${pids[@]}"; do wait "${p}" || die "sshd install failed on a node"; done
   for n in "${names[@]}"; do wait_one "${n}"; log_ok "${n}: sshd listening on :22"; done
 }
 
@@ -233,6 +234,14 @@ provision_candidate() {
   docker exec "${CP}" bash /opt/k16s/lightweight/steps/candidate.sh
 
   local pubkey; pubkey=$(docker exec "${CP}" cat /home/candidate/.ssh/id_ed25519.pub)
+
+  docker exec "${CP}" bash -c "
+    mkdir -p /root/.ssh
+    chmod 700 /root/.ssh
+    touch /root/.ssh/authorized_keys
+    grep -qxF '${pubkey}' /root/.ssh/authorized_keys || echo '${pubkey}' >> /root/.ssh/authorized_keys
+    chmod 600 /root/.ssh/authorized_keys
+  "
 
   local names=(); while IFS= read -r n; do names+=("${n}"); done < <(worker_docker_names)
 

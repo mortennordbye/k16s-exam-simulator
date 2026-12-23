@@ -56,7 +56,7 @@ Full details per mode: [DOCS.md § Requirements](DOCS.md#requirements).
 ### Option A - on your laptop (no VPS, no cloud bill)
 
 ```bash
-git clone https://github.com/immanuwell/k16s-exam-simulator.git
+git clone https://github.com/mortennordbye/k16s-exam-simulator.git
 cd k16s-exam-simulator
 bash install.sh --laptop
 ```
@@ -68,7 +68,7 @@ Manage it afterward with `local/k16s-local`: `stop` / `start` / `status` / `ssh`
 ### Option B - lightweight, no VM at all (Docker + kind)
 
 ```bash
-git clone https://github.com/immanuwell/k16s-exam-simulator.git
+git clone https://github.com/mortennordbye/k16s-exam-simulator.git
 cd k16s-exam-simulator
 bash install.sh --lightweight
 ```
@@ -82,7 +82,7 @@ Manage it with `lightweight/k16s-lite`, same command set as laptop mode.
 ### Option C - on a VPS or VM
 
 ```bash
-git clone https://github.com/immanuwell/k16s-exam-simulator.git
+git clone https://github.com/mortennordbye/k16s-exam-simulator.git
 cd k16s-exam-simulator
 bash install.sh --host <your-vm-ip>
 ```
