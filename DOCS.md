@@ -328,7 +328,7 @@ Host VM  (Debian 13, kubeadm controlplane)
 | CNI | Calico (VXLAN), enforces NetworkPolicy |
 | Metrics | [metrics-server](https://github.com/kubernetes-sigs/metrics-server), `kubectl top` works out of the box |
 | Worker nodes | Incus LXC containers, full systemd, `/dev/kmsg`, containerd |
-| Terminal | [ttyd](https://github.com/tsl0922/ttyd), running as `root` on the controlplane |
+| Terminal | [ttyd](https://github.com/tsl0922/ttyd), running as `candidate` on the controlplane |
 | Exam server | Go binary + SvelteKit frontend, reads question YAML from disk at startup |
 
 ### Laptop mode (Lima)

@@ -25,10 +25,12 @@ CANDIDATE_PASS="${K16S_CANDIDATE_PASS:-k16s-$(openssl rand -hex 4)}"
 # The kind node image is a minimal Debian base — neither sudo nor even the
 # OpenSSH client (ssh-keygen) is installed, confirmed live (no /usr/bin/sudo,
 # no /etc/sudoers.d, "ssh-keygen: command not found"). Neither is needed for
-# kubeadm/kubelet/containerd to run, so the image skips them.
-if ! command -v sudo &>/dev/null || ! command -v ssh-keygen &>/dev/null; then
+# kubeadm/kubelet/containerd to run, so the image skips them. bash-completion
+# is also missing, and kubectl's completion calls its functions.
+if ! command -v sudo &>/dev/null || ! command -v ssh-keygen &>/dev/null \
+  || [[ ! -f /usr/share/bash-completion/bash_completion ]]; then
   apt-get update -q
-  apt-get install -y --no-install-recommends sudo openssh-client
+  apt-get install -y --no-install-recommends sudo openssh-client bash-completion
 fi
 
 if ! id candidate &>/dev/null; then
@@ -52,7 +54,7 @@ chown -R candidate:candidate /home/candidate/.kube
 # /etc/profile.d is sourced by every login shell regardless of a user's own
 # ~/.profile/~/.bashrc chain (unlike heavy mode, where nothing pre-sets
 # KUBECONFIG at the image level, so .bashrc's export was always enough) —
-# confirmed this is what ttyd's `login -f candidate` actually goes through.
+# confirmed this is what ttyd's login shell for candidate actually goes through.
 echo "export KUBECONFIG=/home/candidate/.kube/config" > /etc/profile.d/k16s-kubeconfig.sh
 
 cat > /etc/sudoers.d/candidate <<'EOF'
@@ -81,6 +83,19 @@ alias kgp='kubectl get pods -o wide'
 alias kd='kubectl describe'
 alias krm='kubectl delete'
 
+BASHRC
+
+# "ssh controlplane" logs in as root on this node: same kubectl, alias k and
+# completion there.
+sed -i '/^# >>> k16s exam shell >>>/,/^# <<< k16s exam shell <<</d' /root/.bashrc
+cat >> /root/.bashrc <<'BASHRC'
+# >>> k16s exam shell >>>
+export KUBECONFIG=/etc/kubernetes/admin.conf
+source /usr/share/bash-completion/bash_completion 2>/dev/null || true
+source <(kubectl completion bash) 2>/dev/null || true
+alias k=kubectl
+complete -o default -F __start_kubectl k 2>/dev/null || true
+# <<< k16s exam shell <<<
 BASHRC
 
 cat > /home/candidate/.vimrc <<'EOF'
