@@ -26,12 +26,13 @@ CANDIDATE_PASS="${K16S_CANDIDATE_PASS:-k16s-$(openssl rand -hex 4)}"
 # OpenSSH client (ssh-keygen) is installed, confirmed live (no /usr/bin/sudo,
 # no /etc/sudoers.d, "ssh-keygen: command not found"). Neither is needed for
 # kubeadm/kubelet/containerd to run, so the image skips them. bash-completion
-# is also missing, and kubectl's completion calls its functions.
-if ! command -v sudo &>/dev/null || ! command -v ssh-keygen &>/dev/null \
-  || [[ ! -f /usr/share/bash-completion/bash_completion ]]; then
-  apt-get update -q
-  apt-get install -y --no-install-recommends sudo openssh-client bash-completion
-fi
+# is also missing, and kubectl's completion calls its functions. vim, tmux and
+# less are missing too: EDITOR=vim and .tmux.conf below need them, and without
+# an editor "kubectl edit" fails.
+apt-get update -q
+apt-get install -y --no-install-recommends \
+  sudo openssh-client bash-completion vim tmux less
+bash "$(dirname "$0")/../../provision/yq.sh"
 
 if ! id candidate &>/dev/null; then
   useradd -m -s /bin/bash candidate
@@ -95,6 +96,7 @@ source /usr/share/bash-completion/bash_completion 2>/dev/null || true
 source <(kubectl completion bash) 2>/dev/null || true
 alias k=kubectl
 complete -o default -F __start_kubectl k 2>/dev/null || true
+export EDITOR=vim
 # <<< k16s exam shell <<<
 BASHRC
 
