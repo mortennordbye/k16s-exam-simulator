@@ -21,6 +21,11 @@ curl -fsSL "https://github.com/tsl0922/ttyd/releases/download/${TTYD_VERSION}/tt
 chmod +x /usr/local/bin/ttyd
 log_ok "ttyd installed at /usr/local/bin/ttyd"
 
+# ttyd runs as candidate and starts the login shell itself. Do not use root and
+# "login -f candidate": login hangs up its own tty at start (vhangup). If ttyd
+# reads the tty in that moment, it gets an error and stops reading, and the
+# browser shows an empty terminal. In lightweight mode this was every second try.
+# PAMName keeps the PAM session (XDG_RUNTIME_DIR, limits) that login opened.
 cat > /etc/systemd/system/k16s-terminal.service <<'EOF'
 [Unit]
 Description=K16S Web Terminal (ttyd)
@@ -28,12 +33,14 @@ After=network.target
 
 [Service]
 Type=simple
-User=root
+User=candidate
+PAMName=login
+WorkingDirectory=~
 ExecStart=/usr/local/bin/ttyd \
   --port 7681 \
   --interface 127.0.0.1 \
   --writable \
-  login -f candidate
+  /bin/bash -l
 Restart=on-failure
 RestartSec=5
 
