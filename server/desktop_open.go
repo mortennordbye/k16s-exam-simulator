@@ -13,6 +13,7 @@ import (
 // Only https links to the allowed doc sites are opened.
 var desktopDocHosts = map[string]bool{
 	"kubernetes.io":             true,
+	"helm.sh":                   true,
 	"falco.org":                 true,
 	"etcd.io":                   true,
 	"docs.cilium.io":            true,

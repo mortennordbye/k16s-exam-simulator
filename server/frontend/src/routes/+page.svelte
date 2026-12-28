@@ -506,7 +506,7 @@
         </div>
         <p class="text-[11px] text-slate-500 mt-1.5 leading-snug">
           {examMode
-            ? 'Like the real CKS: tasks are ready at start, no hints, no guide, no checks. Graded after End Exam.'
+            ? 'Like the real exam: tasks are ready at start, no hints, no guide, no checks. Graded after End Exam.'
             : 'Setup Env, Check Answer with partial points, hints and the guide.'}
         </p>
       </div>
