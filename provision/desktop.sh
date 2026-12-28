@@ -184,7 +184,7 @@ task_font_color = #d8dee9 100
 task_active_font_color = #ffffff 100
 mouse_left = toggle_iconify
 mouse_middle = none
-mouse_right = close
+mouse_right = none
 mouse_scroll_up = none
 mouse_scroll_down = none
 EOF

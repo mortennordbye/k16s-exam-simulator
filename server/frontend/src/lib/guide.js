@@ -1,5 +1,6 @@
 // CKS hub: per-task guide built from 07-scaffolds.md (synced to guide.md by "make guide").
 import raw from './guide.md?raw';
+import ckadRaw from './guide-ckad.md?raw';
 
 const PIPE = '@@PIPE@@';
 const sections = {};
@@ -14,6 +15,14 @@ for (const part of raw.split(/^### /m).slice(1)) {
     return '';
   });
   sections[num] = { num, title: title.slice(num.length).trim(), body: body.trim(), manifests };
+}
+
+// CKAD tasks have their own guide: one section per task id, checked against the
+// live docs by dev/check-ckad-guide.py.
+const ckad = {};
+for (const part of ckadRaw.split(/^### /m).slice(1)) {
+  const nl = part.indexOf('\n');
+  ckad[part.slice(0, nl).trim()] = { num: '', title: 'Where to find it in the docs', body: part.slice(nl + 1).trim(), manifests: [] };
 }
 
 // Task id keywords -> scaffold sections. First match wins.
@@ -38,6 +47,7 @@ const rules = [
 
 export function guideFor(id = '') {
   const key = id.toLowerCase();
+  if (ckad[key]) return [ckad[key]];
   for (const [re, nums] of rules) {
     if (re.test(key)) return nums.map((n) => sections[n]).filter(Boolean);
   }
@@ -113,5 +123,7 @@ const quickRefSites = [
 
 export function quickRefFor(id = '') {
   const key = id.toLowerCase();
+  // CKAD allows only kubernetes.io and helm.sh.
+  if (ckad[key]) return ['https://kubernetes.io/docs/', ...(/helm/.test(key) ? ['https://helm.sh/docs/'] : [])];
   return ['https://kubernetes.io/docs/', ...quickRefSites.filter(([re]) => re.test(key)).map(([, url]) => url)];
 }
